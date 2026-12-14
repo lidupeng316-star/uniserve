@@ -10,14 +10,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import (
+    AgentSession,
+    AuditEvent,
     Channel,
     Conversation,
     Customer,
     Message,
     Order,
     Product,
+    ReturnRequest,
     Shipment,
     Tenant,
+    ToolAuditLog,
     User,
 )
 from .security import hash_password
@@ -157,7 +161,7 @@ def seed_if_empty(db: Session) -> bool:
         db.flush()
         db.add(Shipment(
             tenant_id=tenant.id, order_id=order.id, carrier="Amazon Logistics",
-            tracking_no=f"TBA{abs(hash(no)) % 10**12:012d}", status=ship_status,
+            tracking_no=f"TBA{sum(no.encode()) * 7919 % 10**12:012d}", status=ship_status,
             last_event=event, estimated_delivery=eta,
         ))
         orders[idx] = order
@@ -247,5 +251,66 @@ def seed_if_empty(db: Session) -> bool:
         body="This belongs to another tenant.", language="en",
     ))
 
+    db.commit()
+    return True
+
+
+def seed_stage2_if_needed(db: Session) -> bool:
+    """阶段 2 种子扩充（幂等）：买家手机号（身份校验）、更多订单状态、
+    一张待确认退货申请单样例。老库升级与新库初始化都可安全调用。"""
+    tenant = db.scalar(select(Tenant).order_by(Tenant.id).limit(1))
+    if not tenant:
+        return False
+    customers = db.scalars(
+        select(Customer).where(Customer.tenant_id == tenant.id).order_by(Customer.id)
+    ).all()
+    for i, c in enumerate(customers):
+        if not c.phone:
+            c.phone = f"+1-415-555-{100 + i:04d}"
+    by_email = {c.email: c for c in customers}
+    extra_orders = [
+        # (买家邮箱, 订单号, 状态, 金额, 商品, 物流状态, 事件, ETA)
+        ("buyer1@example.com", "112-7741209-3384751", "delivered", 29.99,
+         [("PB-MAG-10000", 1)], "delivered", "Delivered, mailbox", "2026-12-08"),
+        ("buyer3@example.com", "701-5566778-1029384", "shipped", 25.99,
+         [("CH-GAN-65W", 1)], "in_transit", "Arrived at regional hub, Madrid", "2026-12-19"),
+        ("buyer6@example.com", "112-3344556-7788990", "paid", 51.98,
+         [("CH-GAN-65W", 2)], None, "", ""),
+        ("buyer10@example.com", "112-9988776-5544332", "refunded", 12.99,
+         [("CB-BRAID-2M", 1)], "delivered", "Returned to seller, refund issued", "2026-12-05"),
+    ]
+    for email, no, status, total, items, ship_status, event, eta in extra_orders:
+        if db.scalar(select(Order.id).where(Order.order_no == no)):
+            continue
+        cust = by_email.get(email)
+        order = Order(
+            tenant_id=tenant.id, customer_id=cust.id if cust else None,
+            order_no=no, channel_kind="amazon", status=status, total_usd=total,
+            items=json.dumps([{"sku": s_, "qty": q} for s_, q in items],
+                             ensure_ascii=False),
+            created_at=_ago(120),
+        )
+        db.add(order)
+        db.flush()
+        if ship_status:
+            db.add(Shipment(
+                tenant_id=tenant.id, order_id=order.id,
+                carrier="Amazon Logistics",
+                tracking_no=f"TBA{sum(no.encode()) * 7919 % 10**12:012d}",
+                status=ship_status, last_event=event, estimated_delivery=eta,
+            ))
+    db.flush()
+    # 待确认退货申请单样例（Emily 数据线失效，与会话 5 对应）
+    if not db.scalar(select(ReturnRequest.id).limit(1)):
+        cable_order = db.scalar(
+            select(Order).where(Order.order_no == "701-3847561-9928471")
+        )
+        if cable_order:
+            db.add(ReturnRequest(
+                tenant_id=tenant.id, order_id=cable_order.id,
+                customer_email="buyer5@example.com",
+                reason="The braided cable stopped charging after only two weeks.",
+                status="pending", requested_by="buyer",
+            ))
     db.commit()
     return True

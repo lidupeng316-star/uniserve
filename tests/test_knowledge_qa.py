@@ -127,6 +127,7 @@ def test_ai_draft_and_widget(client):
     widget = client.post(
         "/api/widget/ask",
         json={"question": "How long is the cable warranty?"},
+        headers={"X-API-Key": "demo-widget-key"},  # 阶段5：widget 需 Key
     ).json()
     assert "12" in widget["answer"]
 

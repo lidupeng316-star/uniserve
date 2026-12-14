@@ -4,7 +4,7 @@
 > 新值先在此登记角色/token，再进代码，两者在同一次修改中同步。
 > 禁止在组件里凭感觉写近似色、近似间距、近似圆角。
 >
-> 版本：v1（2026-12-14 建立；同日完成改造步骤 1–2：token 化 + 应用壳，截图见 design/screenshots/step12/，其余差异见 design/DIAGNOSIS.md 步骤 3–7）
+> 版本：v1.1（2026-12-14 建立；同日完成改造步骤 1–2：token 化 + 应用壳，截图见 design/screenshots/step12/，其余差异见 design/DIAGNOSIS.md 步骤 3–7；阶段 3 登记图表色角色，截图见 design/screenshots/stage3/；阶段 4 用量成本区复用既有 token 与 mini-table，指标行在面板内平铺不套卡，截图见 design/screenshots/stage4/；阶段 5 渠道状态行/向导步骤复用既有徽章色（已就绪=success、模拟=warning、已配置未验证=info、未配置=danger，色点+文字双编码）与 settings-grid/panel，环境变量用等宽标签（surface-sunken 底），截图见 design/screenshots/stage5/）
 
 ## 1. 设计定位
 
@@ -56,6 +56,12 @@
   深色 text/canvas 15.41、text-muted/canvas 8.81。新增配对必须实测 ≥4.5（正文）/≥3（大字与控件识别），不许目测。
 - 渠道品牌色（亚马逊/TikTok/WhatsApp）只出现在渠道小图标本身，不进界面配色。
 - 禁止渐变作背景/文字（登录页品牌区可用纯色深蓝，不用渐变）；禁止玻璃拟态与光晕。
+- **图表色角色（阶段 3 登记，复用既有 token 不新增色值）**：分析面板内联 SVG
+  条形/折线主系列 = `--color-action`，次系列（已解决）= `--color-success`，
+  转人工系列 = `--color-danger`，轨道/网格 = `--color-border`，
+  数值与轴标签 = `--color-text-secondary` / `--color-text-muted`（caption 字阶）。
+  禁止彩虹色板；每个系列必须有文字图例，不只靠颜色区分。关键指标用
+  「标签 + 数值 + 口径注」横排小字呈现，禁止大数字统计卡墙（§5）。
 
 ## 3. 字体体系
 

@@ -20,6 +20,8 @@ def _user_dict(db: Session, user: User) -> dict:
         "role": user.role,
         "tenant_id": user.tenant_id,
         "tenant_name": tenant.name if tenant else "",
+        "tenant_is_demo": bool(tenant and tenant.is_demo),
+        "tenant_is_readonly": bool(tenant and tenant.is_readonly),
     }
 
 

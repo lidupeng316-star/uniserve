@@ -1,14 +1,31 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, engine, ensure_schema
 from .knowledge_seed import seed_knowledge_if_empty
-from .routers import auth, catalog, conversations, knowledge, qa
-from .seed import seed_if_empty
+from .models import Tenant, User
+from .routers import (
+    agent,
+    analytics,
+    auth,
+    channels,
+    compliance,
+    catalog,
+    conversations,
+    knowledge,
+    onboarding,
+    qa,
+    settings,
+)
+from .security import decode_token
+from .seed import seed_if_empty, seed_stage2_if_needed
+from .seed_stage3 import seed_stage3_if_needed
+from .seed_stage4 import seed_stage4_if_needed
+from .seed_stage5 import seed_stage5_if_needed
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -16,9 +33,14 @@ STATIC_DIR = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(engine)
+    ensure_schema()
     with SessionLocal() as db:
         seed_if_empty(db)
+        seed_stage2_if_needed(db)
         seed_knowledge_if_empty(db)
+        seed_stage3_if_needed(db)
+        seed_stage4_if_needed(db)
+        seed_stage5_if_needed(db)
     yield
 
 
@@ -28,16 +50,55 @@ app.include_router(conversations.router)
 app.include_router(catalog.router)
 app.include_router(knowledge.router)
 app.include_router(qa.router)
+app.include_router(agent.router)
+app.include_router(analytics.router)
+app.include_router(settings.router)
+app.include_router(compliance.router)
+app.include_router(channels.router)
+app.include_router(onboarding.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "service": "uniserve", "stage": 1}
+    return {"ok": True, "service": "uniserve", "stage": 5}
 
 
 @app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.middleware("http")
+async def readonly_demo_guard(request: Request, call_next):
+    """只读演示租户守卫（阶段 5）：演示账号登录后全部写操作 403。
+
+    在中间件层收口，避免某个写接口漏加只读校验；登录接口除外。
+    """
+    if (request.method in ("POST", "PUT", "PATCH", "DELETE")
+            and request.url.path.startswith("/api/")
+            and request.url.path != "/api/auth/login"):
+        auth = request.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        payload = decode_token(token) if token else None
+        if payload:
+            with SessionLocal() as db:
+                user = db.get(User, payload["sub"])
+                tenant = db.get(Tenant, user.tenant_id) if user else None
+                if tenant is not None and tenant.is_readonly:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "演示租户为只读模式：可以查看会话与数据，"
+                                           "不能回复、修改设置或导入内容"})
+    return await call_next(request)
+
+
+@app.get("/demo")
+def demo():
+    """公开演示站（买家视角）：与 /widget 同一客服组件演示页。
+
+    商家工作台只读演示账号 demo@demo.uniserve 登录 / 即可。
+    """
+    return FileResponse(STATIC_DIR / "widget.html")
 
 
 @app.get("/widget")

@@ -166,7 +166,7 @@
     display:block; font:var(--type-small); color:var(--color-text-secondary); margin-top:var(--space-1);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .conv .meta { display:flex; align-items:center; gap:var(--space-2); margin-top:var(--space-2); flex-wrap:nowrap; overflow:hidden; white-space:nowrap;
+  .conv .meta { display:flex; align-items:center; gap:var(--space-1) var(--space-2); margin-top:var(--space-2); flex-wrap:wrap;
     font:var(--type-caption); color:var(--color-text-muted); }
   .badge {
     display:inline-flex; white-space:nowrap; align-items:center; gap:var(--space-1); flex:none;
@@ -320,6 +320,211 @@
     #draftBox { padding:var(--space-3) var(--space-4); }
     .draft-actions .btn { min-height:44px; }
   }
+  /* ===== 申请单视图与 Agent 轨迹（阶段2） ===== */
+  .returns .kb-grid { grid-template-columns:minmax(320px,520px) minmax(0,1fr); }
+  .returns { display:none; grid-column:2 / -1; min-height:0; overflow-y:auto; background:var(--color-canvas); padding:var(--space-5); }
+  body.returns-open .queue, body.returns-open .detail { display:none; }
+  body.returns-open .returns { display:block; }
+  .req-row { border-bottom:1px solid var(--color-border); padding:var(--space-3) var(--space-2); }
+  .req-row .req-head { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+  .req-row .req-meta { font:var(--type-caption); color:var(--color-text-muted); }
+  .req-row .req-reason { font:var(--type-small); color:var(--color-text-secondary); margin-top:var(--space-1); }
+  .req-row .req-actions { display:flex; gap:var(--space-2); margin-top:var(--space-2); }
+  .audit-row { display:flex; gap:var(--space-2); align-items:baseline; flex-wrap:wrap;
+    border-bottom:1px solid var(--color-border); padding:var(--space-2); font:var(--type-small); }
+  .audit-row .audit-meta { font:var(--type-caption); color:var(--color-text-muted); margin-left:auto; white-space:nowrap; }
+  .trace { display:flex; gap:var(--space-1); align-items:center; flex-wrap:wrap; margin-bottom:var(--space-2); }
+  .trace .step { font:500 var(--type-caption); background:var(--color-surface);
+    border:1px solid var(--color-border); border-radius:var(--radius-badge); padding:2px var(--space-2); }
+  .trace .arrow { color:var(--color-text-muted); font:var(--type-caption); }
+  .tool-card { background:var(--color-surface); border:1px solid var(--color-border);
+    border-radius:var(--radius-container); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2);
+    font:var(--type-small); display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; }
+  .tool-card .tool-meta { font:var(--type-caption); color:var(--color-text-muted); margin-left:auto; white-space:nowrap; }
+  @media (max-width:767px) {
+    .returns { grid-column:1 / -1; padding:var(--space-4); }
+    .req-actions .btn { min-height:44px; }
+    .sidebar .nav-tools .nav-item { padding:0 var(--space-2); }
+  }
+  /* ===== 阶段3：队列紧急标签/多选批量/快捷回复/摘要四段 ===== */
+  .conv .urgency { display:flex; gap:var(--space-1); flex-wrap:wrap; margin-top:var(--space-2); }
+  .urgency-tag {
+    font:500 var(--type-caption); color:var(--color-danger);
+    background:var(--color-danger-soft); border-radius:var(--radius-badge);
+    padding:2px var(--space-2); white-space:nowrap;
+  }
+  .urgency-tag.wait { color:var(--color-warning); background:var(--color-warning-soft); }
+  .conv-wrap { display:flex; align-items:stretch; border-bottom:1px solid var(--color-border); }
+  .conv-wrap .conv { border-bottom:0; flex:1; min-width:0; }
+  .conv-check {
+    display:flex; align-items:flex-start; padding:var(--space-4) 0 0 var(--space-3);
+    min-width:32px; min-height:44px; cursor:pointer;
+  }
+  .conv-check input { width:16px; height:16px; accent-color:var(--color-action); cursor:pointer; }
+  #bulkBar {
+    display:none; align-items:center; gap:var(--space-2);
+    padding:var(--space-2) var(--space-4);
+    background:var(--color-action-soft); border-bottom:1px solid var(--color-border);
+    font:var(--type-small);
+  }
+  #bulkBar.show { display:flex; }
+  #bulkBar .spacer { flex:1; }
+  .queue-keys { font:var(--type-caption); color:var(--color-text-muted); }
+  #cannedRow {
+    display:none; gap:var(--space-2); flex-wrap:wrap;
+    background:var(--color-surface); border-top:1px solid var(--color-border);
+    padding:var(--space-2) var(--space-5) 0;
+  }
+  #cannedRow.show { display:flex; }
+  .chip {
+    height:32px; padding:0 var(--space-3); border-radius:var(--radius-pill);
+    border:1px solid var(--color-border-strong); background:var(--color-surface);
+    font:var(--type-small); color:var(--color-text-secondary);
+    transition:background-color var(--motion-micro) var(--ease-standard);
+  }
+  .chip:hover { background:var(--color-surface-sunken); color:var(--color-text); }
+  #summary .sum-line { margin-top:var(--space-1); }
+  #summary .sum-line:first-of-type { margin-top:var(--space-2); }
+  #summary .sum-key { font-weight:600; color:var(--color-text); }
+  #summary .sum-actions { margin-top:var(--space-2); }
+  #summary .sum-actions .btn { height:32px; padding:0 var(--space-3); }
+  /* ===== 阶段3：分析面板（克制排版 + 内联 SVG，禁止大统计卡） ===== */
+  .analytics, .settings-view, .channels-view {
+    display:none; grid-column:2 / -1; min-height:0; overflow-y:auto;
+    background:var(--color-canvas); padding:var(--space-5);
+  }
+  body.analytics-open .queue, body.analytics-open .detail,
+  body.settings-open .queue, body.settings-open .detail,
+  body.channels-open .queue, body.channels-open .detail { display:none; }
+  body.analytics-open .analytics, body.settings-open .settings-view,
+  body.channels-open .channels-view { display:block; }
+  .analytics-wrap, .settings-wrap, .channels-wrap { max-width:1080px; }
+  /* 阶段5：渠道状态行 / 向导步骤（状态=色点+文字，复用既有徽章色） */
+  .channel-row { display:flex; gap:var(--space-3); align-items:flex-start;
+    padding:var(--space-3) var(--space-2); border-bottom:1px solid var(--color-border); }
+  .channel-row:last-child { border-bottom:0; }
+  .channel-main { flex:1; min-width:0; }
+  .channel-name { font:600 var(--type-body); display:flex; gap:var(--space-2);
+    align-items:center; flex-wrap:wrap; }
+  .channel-detail { font:var(--type-small); color:var(--color-text-secondary);
+    margin-top:var(--space-1); }
+  .channel-env { font:var(--type-caption); color:var(--color-text-muted);
+    margin-top:var(--space-2); display:flex; flex-wrap:wrap; gap:var(--space-1);
+    align-items:center; }
+  .env-chip { font-family:ui-monospace, Consolas, monospace; font-size:12px;
+    background:var(--color-surface-sunken); border-radius:var(--radius-badge);
+    padding:2px var(--space-2); color:var(--color-text-secondary);
+    white-space:nowrap; }
+  .mono { font-family:var(--font-mono, ui-monospace, Consolas, monospace);
+    font-size:13px; word-break:break-all; }
+  .key-row { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap;
+    padding:var(--space-2); border-bottom:1px solid var(--color-border);
+    font:var(--type-small); }
+  .key-row:last-child { border-bottom:0; }
+  .wizard-steps { list-style:none; margin:0 0 var(--space-4); padding:0; }
+  .wizard-steps li { display:flex; gap:var(--space-2); align-items:center;
+    padding:var(--space-2); border-bottom:1px solid var(--color-border);
+    font:var(--type-body); }
+  .wizard-steps li:last-child { border-bottom:0; }
+  .wizard-steps .step-no { font:500 var(--type-caption);
+    color:var(--color-text-muted); min-width:20px; }
+  .action-row { display:flex; gap:var(--space-2); flex-wrap:wrap;
+    margin-top:var(--space-3); }
+  .view-head { display:flex; align-items:center; gap:var(--space-4); flex-wrap:wrap; }
+  .view-head h2 { font:600 var(--type-title); margin:0; }
+  .view-head .sub { font:var(--type-small); color:var(--color-text-muted); }
+  .segmented {
+    display:inline-flex; border:1px solid var(--color-border-strong);
+    border-radius:var(--radius-control); overflow:hidden; margin-left:auto;
+  }
+  .segmented button {
+    height:32px; padding:0 var(--space-3); border:0; background:var(--color-surface);
+    font:var(--type-small); color:var(--color-text-secondary);
+  }
+  .segmented button.active { background:var(--color-action-soft); color:var(--color-text); font-weight:500; }
+  .kpi-row {
+    display:flex; flex-wrap:wrap; gap:var(--space-4) var(--space-8);
+    margin-top:var(--space-4); padding:var(--space-4);
+    background:var(--color-surface); border:1px solid var(--color-border);
+    border-radius:var(--radius-container);
+  }
+  .kpi .kpi-label { font:var(--type-caption); color:var(--color-text-muted); }
+  .kpi .kpi-value { font:600 var(--type-heading); margin-top:var(--space-1); }
+  .kpi .kpi-note { font:var(--type-caption); color:var(--color-text-muted); margin-top:var(--space-1); }
+  .analytics-grid {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:var(--space-4); margin-top:var(--space-4); align-items:start;
+  }
+  .bar-row { display:grid; grid-template-columns:76px minmax(0,1fr) 64px; gap:var(--space-2);
+    align-items:center; padding:var(--space-1) 0; font:var(--type-small); }
+  .bar-row .bar-label { color:var(--color-text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-row .bar-value { text-align:right; color:var(--color-text-secondary); white-space:nowrap; }
+  .bar-track { display:block; }
+  .legend { display:flex; gap:var(--space-4); flex-wrap:wrap; font:var(--type-caption);
+    color:var(--color-text-muted); margin-top:var(--space-2); }
+  .legend .dot { display:inline-block; width:8px; height:8px; border-radius:var(--radius-pill);
+    margin-right:var(--space-1); vertical-align:middle; }
+  .gap-row { border-bottom:1px solid var(--color-border); padding:var(--space-3) var(--space-2); }
+  .gap-row:last-child { border-bottom:0; }
+  .gap-head { display:flex; gap:var(--space-2); align-items:baseline; flex-wrap:wrap; }
+  .gap-q { font:500 var(--type-body); }
+  .gap-meta { font:var(--type-caption); color:var(--color-text-muted); margin-left:auto; white-space:nowrap; }
+  .gap-samples { font:var(--type-small); color:var(--color-text-secondary); margin-top:var(--space-1); }
+  .gap-action { font:var(--type-small); color:var(--color-warning); margin-top:var(--space-1); }
+  .mini-table { width:100%; border-collapse:collapse; font:var(--type-small); }
+  .mini-table th { font:500 var(--type-caption); color:var(--color-text-secondary);
+    text-align:left; padding:var(--space-2); border-bottom:1px solid var(--color-border); }
+  .mini-table td { padding:var(--space-2); border-bottom:1px solid var(--color-border); }
+  .mini-table .num { text-align:right; }
+  .mini-table th, .mini-table td.num { white-space:nowrap; }
+  .table-wrap { overflow-x:auto; }
+  @media (max-width:767px) {
+    .usage-table th:last-child, .usage-table td:last-child { display:none; }
+  }
+  /* 用量指标行在面板内平铺，不套第二层卡片（DESIGN.md 卡片不套娃） */
+  .usage-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:var(--space-4); }
+  .state-note { font:var(--type-small); color:var(--color-text-muted); padding:var(--space-4) 0; }
+  .state-note.err { color:var(--color-danger); }
+  /* 设置表单 */
+  .settings-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:var(--space-4); margin-top:var(--space-4); align-items:start; }
+  .switch-row { display:flex; align-items:flex-start; gap:var(--space-3);
+    padding:var(--space-2) 0; font:var(--type-body); }
+  .switch-row .switch-note { font:var(--type-caption); color:var(--color-text-muted); display:block; }
+  .switch-row input[type="checkbox"] { width:18px; height:18px; accent-color:var(--color-action); flex:none; }
+  .intent-checks { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
+  .intent-checks label { display:inline-flex; align-items:center; gap:var(--space-1);
+    font:var(--type-small); min-height:32px; cursor:pointer; }
+  .intent-checks input { width:16px; height:16px; accent-color:var(--color-action); }
+  .canned-edit-row { display:flex; gap:var(--space-2); margin-bottom:var(--space-2); align-items:flex-start; }
+  .canned-edit-row input { width:150px; flex:none; }
+  .canned-edit-row textarea { flex:1; min-width:0; }
+  .canned-edit-row input, .canned-edit-row textarea {
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-control);
+    padding:var(--space-2) var(--space-3); background:var(--color-surface); font:var(--type-body);
+  }
+  .canned-edit-row input { height:36px; }
+  @media (max-width:1023px) {
+    .analytics-grid, .settings-grid { grid-template-columns:minmax(0,1fr); }
+  }
+  @media (max-width:767px) {
+    .analytics, .settings-view, .channels-view { grid-column:1 / -1; padding:var(--space-4); }
+    .channel-row { flex-wrap:wrap; }
+    .action-row .btn { min-height:44px; }
+    .field-row { flex-direction:column; gap:0; }
+    .segmented { margin-left:0; }
+    .segmented button { height:44px; padding:0 var(--space-4); }
+    .chip { height:44px; }
+    #cannedRow { padding:var(--space-2) var(--space-4) 0; }
+    .sidebar .nav-tools { overflow-x:auto; scrollbar-width:none; }
+    .sidebar .nav-tools::-webkit-scrollbar { display:none; }
+    .sidebar .nav-tools .nav-item { flex:none; }
+    .kpi-row { gap:var(--space-3) var(--space-5); }
+    .canned-edit-row { flex-wrap:wrap; }
+    .canned-edit-row input { width:100%; }
+    #bulkBar .btn { min-height:44px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration:0ms !important; }
     .btn:active { transform:none; }
@@ -337,7 +542,7 @@
   <input id="password" type="password" autocomplete="current-password" placeholder="本地演示密码见下方提示">
   <button class="btn btn-primary btn-lg" id="loginBtn" onclick="login()">登录工作台</button>
   <div class="error" id="loginError" role="alert"></div>
-  <div class="demo-hint">本地演示账号：admin@demo.uniserve / demo123456（上线部署必须修改或禁用演示账号）</div>
+  <div class="demo-hint">本地演示账号：admin@demo.uniserve / demo123456；只读演示：demo@demo.uniserve / demo123456（上线部署必须修改或禁用演示账号）</div>
 </section>
 
 <main id="appView">
@@ -372,6 +577,15 @@
         <button class="nav-item" id="navKb" onclick="showView('kb')">
           <span class="dot dot-neutral"></span><span class="nav-text">知识库</span>
           <span class="count" id="countDocs">-</span></button>
+        <button class="nav-item" id="navReturns" onclick="showView('returns')">
+          <span class="dot dot-warning"></span><span class="nav-text">申请单</span>
+          <span class="count" id="countReturns">-</span></button>
+        <button class="nav-item" id="navAnalytics" onclick="showView('analytics')">
+          <span class="dot dot-info"></span><span class="nav-text">数据分析</span></button>
+        <button class="nav-item" id="navChannels" onclick="showView('channels')">
+          <span class="dot dot-info"></span><span class="nav-text">渠道接入</span></button>
+        <button class="nav-item" id="navSettings" onclick="showView('settings')">
+          <span class="dot dot-neutral"></span><span class="nav-text">设置</span></button>
         <a class="nav-item" href="/widget" target="_blank" rel="noopener" style="text-decoration:none">
           <span class="dot dot-success"></span><span class="nav-text">客服组件演示</span></a>
       </nav>
@@ -406,9 +620,17 @@
             <option value="web">独立站</option>
             <option value="whatsapp">WhatsApp</option>
             <option value="email">邮件</option>
+            <option value="shopify">Shopify</option>
           </select>
           <button class="btn btn-secondary" onclick="refreshAll()">刷新</button>
         </div>
+        <div class="queue-keys" style="margin-top:var(--space-2)">待人工按紧急度排序 · ↑↓ 切换会话</div>
+      </div>
+      <div id="bulkBar" role="status">
+        <span id="bulkCount"></span>
+        <span class="spacer"></span>
+        <button class="btn btn-secondary" id="bulkResolveBtn" onclick="bulkResolve()">批量标记已解决</button>
+        <button class="btn btn-ghost" onclick="clearSelection()">取消选择</button>
       </div>
       <div id="convList"><div class="empty">加载中…</div></div>
     </section>
@@ -425,6 +647,9 @@
       </div>
       <div id="messages"><div class="detail-empty">从左侧队列选择一条会话查看详情</div></div>
       <div id="draftBox" aria-live="polite"></div>
+      <div id="cannedRow" aria-label="快捷回复模板"></div>
+      <div class="notice" id="composerNotice" role="alert"
+           style="margin:0 var(--space-4)"></div>
       <div id="composer">
         <textarea id="replyBody" rows="2" aria-label="人工回复内容"
           placeholder="输入人工回复（将以客服身份发送给买家）…"></textarea>
@@ -488,15 +713,80 @@
         </div>
       </div>
     </section>
+
+    <section class="returns" aria-label="退货申请单与工具审计">
+      <div class="kb-head">
+        <h2>退货申请单</h2>
+        <div class="sub">AI 只生成待确认申请单，批准或驳回必须人工操作。</div>
+      </div>
+      <div class="kb-grid">
+        <div class="panel">
+          <h3>申请单队列</h3>
+          <div class="notice" id="reqNotice" role="status"></div>
+          <div id="reqList"><div class="empty">加载中…</div></div>
+        </div>
+        <div class="panel">
+          <h3>工具调用审计</h3>
+          <div id="auditList"><div class="empty">加载中…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="analytics" aria-label="数据分析">
+      <div class="analytics-wrap">
+        <div class="view-head">
+          <div>
+            <h2>数据分析</h2>
+            <div class="sub" id="analyticsSub">AI 解决、转人工与知识缺口</div>
+          </div>
+          <div class="segmented" role="group" aria-label="统计窗口">
+            <button data-days="7" onclick="setAnalyticsDays(7)">近 7 天</button>
+            <button data-days="30" onclick="setAnalyticsDays(30)">近 30 天</button>
+            <button data-days="90" onclick="setAnalyticsDays(90)">近 90 天</button>
+          </div>
+        </div>
+        <div id="analyticsBody"><div class="state-note">加载中…</div></div>
+      </div>
+    </section>
+
+
+    <section class="channels-view" aria-label="渠道接入与开通向导">
+      <div class="channels-wrap">
+        <div class="view-head">
+          <div>
+            <h2>渠道接入</h2>
+            <div class="sub">状态如实标注：模拟渠道不会真发消息，真实密钥只走环境变量</div>
+          </div>
+        </div>
+        <div class="notice" id="channelsNotice" role="status" style="margin-top:var(--space-4)"></div>
+        <div id="channelsBody"><div class="state-note">加载中…</div></div>
+      </div>
+    </section>
+    <section class="settings-view" aria-label="设置中心">
+      <div class="settings-wrap">
+        <div class="view-head">
+          <div>
+            <h2>设置</h2>
+            <div class="sub">自动回复策略、队列排序、模型路由与合规规则，保存后立即生效</div>
+          </div>
+        </div>
+        <div class="notice" id="settingsNotice" role="status" style="margin-top:var(--space-4)"></div>
+        <div id="settingsBody"><div class="state-note">加载中…</div></div>
+      </div>
+    </section>
   </div>
 </main>
 
 <script>
 const STATUS_ZH = {waiting_human:"待人工", pending:"待处理", ai_handling:"AI 处理中", resolved:"已解决"};
-const CHANNEL_ZH = {amazon:"亚马逊", tiktok:"TikTok", web:"独立站", whatsapp:"WhatsApp", email:"邮件"};
+const CHANNEL_ZH = {amazon:"亚马逊", tiktok:"TikTok", web:"独立站", whatsapp:"WhatsApp", email:"邮件", shopify:"Shopify"};
 const WHO_ZH = {customer:"买家", ai:"AI 客服", agent:"人工客服", system:"系统"};
 let token = localStorage.getItem("uniserve_token") || "";
 let currentConvId = null;
+let convOrder = [];              // 当前队列顺序（键盘上下切换用）
+const selectedConvs = new Set(); // 批量操作多选
+let shopSettings = null;         // 设置中心（快捷回复/排序开关等）
+let analyticsDays = 30;
 
 /* 主题：默认跟随系统，手动切换后记住（DESIGN.md §2 深色 token） */
 function applyTheme(t) {
@@ -551,11 +841,21 @@ async function showApp(user) {
   if (!user) user = await api("/api/auth/me");
   document.getElementById("loginView").style.display = "none";
   document.getElementById("appView").style.display = "block";
-  document.getElementById("tenantName").textContent = user.tenant_name;
+  document.getElementById("tenantName").textContent =
+    user.tenant_name + (user.tenant_is_readonly ? " · 只读演示" : "");
   document.getElementById("userName").textContent = user.display_name;
   document.getElementById("userRole").textContent = user.role;
   refreshAll();
   loadDocs().catch(() => {});
+  loadReturns().catch(() => {});
+  loadShopSettings().catch(() => {});
+}
+
+async function loadShopSettings() {
+  const data = await api("/api/settings");
+  shopSettings = data.settings;
+  analyticsDays = shopSettings.analytics_window_days || 30;
+  renderCannedRow();
 }
 
 async function refreshAll() { await Promise.all([loadStats(), loadConversations()]); }
@@ -597,27 +897,93 @@ async function loadConversations() {
   if (statusFilter.value) q.set("status", statusFilter.value);
   if (channelFilter.value) q.set("channel", channelFilter.value);
   const list = await api("/api/conversations?" + q);
-  queueSub.textContent = `共 ${list.length} 条`;
-  convList.innerHTML = list.length ? "" : '<div class="empty">没有符合条件的会话</div>';
+  convOrder = list.map(c => c.id);
+  const waiting = list.filter(c => c.status === "waiting_human").length;
+  queueSub.textContent = `共 ${list.length} 条` +
+    (waiting && !statusFilter.value ? ` · 待人工 ${waiting} 条排在最前` : "");
+  convList.innerHTML = list.length ? "" :
+    '<div class="empty">没有符合条件的会话<br><button class="btn btn-secondary" style="margin-top:var(--space-3)" onclick="setStatusFilter(\'\')">查看全部会话</button></div>';
   for (const c of list) {
+    const wrap = document.createElement("div");
+    wrap.className = "conv-wrap";
+    const checkLabel = document.createElement("label");
+    checkLabel.className = "conv-check";
+    checkLabel.innerHTML = `<input type="checkbox" aria-label="选择会话 ${c.id}">`;
+    const checkbox = checkLabel.querySelector("input");
+    checkbox.checked = selectedConvs.has(c.id);
+    checkbox.onchange = () => {
+      checkbox.checked ? selectedConvs.add(c.id) : selectedConvs.delete(c.id);
+      syncBulkBar();
+    };
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.dataset.convId = c.id;
     btn.className = "conv" + (c.id === currentConvId ? " active" : "") +
                     (c.status === "waiting_human" ? " urgent" : "");
+    const urgencyHtml = (c.urgency_reasons || []).map(r =>
+      `<span class="urgency-tag${r.startsWith("已等待") || r.startsWith("刚刚") ? " wait" : ""}">${r}</span>`).join("");
     btn.innerHTML = `
       <span class="row1"><span class="name"></span><span class="time">${fmtTime(c.updated_at)}</span></span>
       <span class="subject"></span>
       <span class="last"></span>
       <span class="meta">${badgeHtml(c.status)}
         <span>${CHANNEL_ZH[c.channel_kind] || c.channel_kind} · ${c.language.toUpperCase()}</span>
-        ${c.ai_confidence != null ? `<span class="conf">AI 置信度 ${Math.round(c.ai_confidence*100)}%</span>` : ""}</span>`;
+        ${c.ai_confidence != null ? `<span class="conf">AI 置信度 ${Math.round(c.ai_confidence*100)}%</span>` : ""}
+        ${urgencyHtml}</span>`;
     btn.querySelector(".name").textContent = c.customer_name;
     btn.querySelector(".subject").textContent = c.subject;
     btn.querySelector(".last").textContent = c.last_message;
     btn.onclick = () => openConversation(c.id);
-    convList.appendChild(btn);
+    wrap.append(checkLabel, btn);
+    convList.appendChild(wrap);
   }
+  syncBulkBar();
 }
+
+/* 批量选择与批量解决（阶段3） */
+function syncBulkBar() {
+  bulkBar.classList.toggle("show", selectedConvs.size > 0);
+  bulkCount.textContent = `已选 ${selectedConvs.size} 条会话`;
+}
+function clearSelection() {
+  selectedConvs.clear();
+  loadConversations();
+}
+async function bulkResolve() {
+  if (!selectedConvs.size || bulkResolveBtn.disabled) return;
+  bulkResolveBtn.disabled = true;
+  try {
+    const r = await api("/api/conversations/bulk-resolve", {
+      method:"POST",
+      body: JSON.stringify({conversation_ids: [...selectedConvs]}),
+    });
+    selectedConvs.clear();
+    queueSub.textContent = `已批量解决 ${r.resolved_count} 条` +
+      (r.skipped_count ? `，跳过 ${r.skipped_count} 条（已解决或不存在）` : "");
+    await refreshAll();
+  } finally { bulkResolveBtn.disabled = false; }
+}
+
+/* 键盘上下选会话：输入区聚焦时不拦截（Linear 式键盘优先） */
+document.addEventListener("keydown", e => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const tag = (document.activeElement || {}).tagName;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+  if (!convOrder.length) return;
+  if (["kb-open","returns-open","analytics-open","settings-open","channels-open"]
+      .some(c => document.body.classList.contains(c))) return;
+  e.preventDefault();
+  const idx = convOrder.indexOf(currentConvId);
+  const next = e.key === "ArrowDown"
+    ? convOrder[Math.min(idx + 1, convOrder.length - 1)]
+    : convOrder[Math.max(idx - 1, 0)];
+  if (next != null && next !== currentConvId) {
+    openConversation(next).then(() => {
+      const el = convList.querySelector(`[data-conv-id="${next}"]`);
+      if (el) { el.focus(); el.scrollIntoView({block:"nearest"}); }
+    });
+  }
+});
 
 async function openConversation(id) {
   currentConvId = id;
@@ -627,11 +993,7 @@ async function openConversation(id) {
   chatBadge.innerHTML = badgeHtml(c.status);
   chatMeta.innerHTML = `${CHANNEL_ZH[c.channel_kind] || c.channel_kind}` +
     (c.order_no ? ` · 订单 <span class="mono">${c.order_no}</span>` : "");
-  if (c.summary_zh) {
-    summary.style.display = "block";
-    summary.innerHTML = '<span class="summary-label">AI 摘要</span>　';
-    summary.appendChild(document.createTextNode(c.summary_zh));
-  } else summary.style.display = "none";
+  renderSummary(c.summary_zh);
   messages.innerHTML = "";
   for (const m of c.messages) {
     const div = document.createElement("div");
@@ -644,21 +1006,75 @@ async function openConversation(id) {
   }
   messages.scrollTop = messages.scrollHeight;
   composer.style.display = "flex";
+  cannedRow.classList.add("show");
   document.body.classList.add("detail-open");
   loadConversations();
 }
 function closeDetail() { document.body.classList.remove("detail-open"); }
 
+/* 转人工中文摘要：四段结构化渲染（买家诉求/已查信息/卡点/建议动作） */
+function renderSummary(text) {
+  if (!text) { summary.style.display = "none"; return; }
+  summary.style.display = "block";
+  summary.innerHTML = '<span class="summary-label">AI 摘要</span>';
+  for (const line of text.split("\n")) {
+    const div = document.createElement("div");
+    div.className = "sum-line";
+    const m = line.match(/^(买家诉求|已查信息|卡点|建议动作)：(.*)$/);
+    if (m) {
+      div.innerHTML = `<span class="sum-key">${m[1]}</span>　`;
+      div.appendChild(document.createTextNode(m[2]));
+    } else div.textContent = line;
+    summary.appendChild(div);
+  }
+  const actions = document.createElement("div");
+  actions.className = "sum-actions";
+  actions.innerHTML = '<button class="btn btn-secondary" onclick="regenerateSummary(this)">重新生成摘要</button>';
+  summary.appendChild(actions);
+}
+async function regenerateSummary(btn) {
+  if (!currentConvId || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/conversations/${currentConvId}/summary`, {method:"POST"});
+    renderSummary(r.summary_zh);
+  } finally { btn.disabled = false; }
+}
+
+/* 快捷回复模板（设置中心维护，点击填入输入框可再编辑） */
+function renderCannedRow() {
+  const replies = (shopSettings && shopSettings.canned_replies) || [];
+  cannedRow.innerHTML = "";
+  for (const r of replies) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = r.title;
+    chip.title = r.body;
+    chip.onclick = () => { replyBody.value = r.body; replyBody.focus(); };
+    cannedRow.appendChild(chip);
+  }
+}
+
 async function sendReply() {
   const body = replyBody.value.trim();
   if (!body || !currentConvId || sendBtn.disabled) return;
+  const notice = document.getElementById("composerNotice");
+  notice.className = "notice";
   sendBtn.disabled = true;
   try {
     await api(`/api/conversations/${currentConvId}/reply`,
-              {method:"POST", body: JSON.stringify({body})});
+              {method:"POST", body: JSON.stringify(
+                {body, draft_event_id: lastDraftEventId})});
     replyBody.value = "";
+    lastDraftEventId = null;
+    draftBox.style.display = "none";
     await openConversation(currentConvId);
     loadStats();
+  } catch (e) {
+    // 合规预检拦截等发送失败：保留输入内容，原因就地提示客服修改
+    notice.textContent = "发送失败：" + e.message;
+    notice.classList.add("err");
   } finally { sendBtn.disabled = false; }
 }
 
@@ -676,10 +1092,78 @@ async function resolveConv() {
 /* ===== 知识库视图与 AI 草稿（阶段1） ===== */
 function showView(view) {
   document.body.classList.toggle("kb-open", view === "kb");
+  document.body.classList.toggle("returns-open", view === "returns");
+  document.body.classList.toggle("analytics-open", view === "analytics");
+  document.body.classList.toggle("settings-open", view === "settings");
+  document.body.classList.toggle("channels-open", view === "channels");
   document.body.classList.remove("detail-open");
   navInbox.classList.toggle("active", view === "inbox");
   navKb.classList.toggle("active", view === "kb");
+  navReturns.classList.toggle("active", view === "returns");
+  navAnalytics.classList.toggle("active", view === "analytics");
+  navSettings.classList.toggle("active", view === "settings");
+  navChannels.classList.toggle("active", view === "channels");
   if (view === "kb") loadDocs();
+  if (view === "returns") loadReturns();
+  if (view === "analytics") loadAnalytics();
+  if (view === "settings") loadSettingsView();
+  if (view === "channels") loadChannelsView();
+}
+const REQ_STATUS = {pending:["待确认","b-pending"], approved:["已批准","b-resolved"],
+                    rejected:["已驳回","b-waiting_human"]};
+async function loadReturns() {
+  const [reqs, logs] = await Promise.all([
+    api("/api/return-requests"), api("/api/agent/audit-logs?limit=30")]);
+  countReturns.textContent = reqs.filter(r => r.status === "pending").length;
+  reqList.innerHTML = reqs.length ? "" : '<div class="empty">暂无退货申请单</div>';
+  for (const r of reqs) {
+    const [label, cls] = REQ_STATUS[r.status] || [r.status, "b-pending"];
+    const div = document.createElement("div");
+    div.className = "req-row";
+    div.innerHTML = `
+      <div class="req-head"><strong>申请单 #${r.id}</strong>
+        <span class="badge ${cls}"><span class="dot"></span>${label}</span>
+        <span class="req-meta">订单 <span class="mono"></span> · ${fmtTime(r.created_at)}</span></div>
+      <div class="req-reason"></div>
+      <div class="req-meta"></div>
+      ${r.status === "pending" ? `<div class="req-actions">
+        <button class="btn btn-primary" onclick="reviewReturn(${r.id},'approve',this)">批准申请</button>
+        <button class="btn btn-secondary" onclick="reviewReturn(${r.id},'reject',this)">驳回申请</button>
+      </div>` : ""}`;
+    div.querySelector(".mono").textContent = r.order_no;
+    div.querySelector(".req-reason").textContent = r.reason;
+    div.querySelectorAll(".req-meta")[1].textContent =
+      `${r.customer_email}${r.reviewed_by ? " · 审核：" + r.reviewed_by : ""}` +
+      `${r.review_note ? " · " + r.review_note : ""}`;
+    reqList.appendChild(div);
+  }
+  auditList.innerHTML = logs.length ? "" : '<div class="empty">暂无工具调用记录</div>';
+  for (const l of logs) {
+    const div = document.createElement("div");
+    div.className = "audit-row";
+    div.innerHTML = `<span class="mono"></span><span class="audit-summary"></span>
+      <span class="audit-meta">${{ok:"成功",identity_failed:"身份校验失败",
+        tool_exception:"工具异常",unknown_tool:"未知工具",
+        missing_reason:"缺少原因"}[l.result_status] || l.result_status}
+        · ${Math.round(l.duration_ms)}ms · ${fmtTime(l.created_at)}</span>`;
+    div.querySelector(".mono").textContent = l.tool_name;
+    div.querySelector(".audit-summary").textContent = l.result_summary;
+    auditList.appendChild(div);
+  }
+}
+async function reviewReturn(id, action, btn) {
+  btn.disabled = true;
+  const notice = document.getElementById("reqNotice");
+  notice.className = "notice";
+  try {
+    await api(`/api/return-requests/${id}/${action}`,
+              {method:"POST", body: JSON.stringify({note:""})});
+    notice.textContent = action === "approve" ? `申请单 #${id} 已批准` : `申请单 #${id} 已驳回`;
+    notice.classList.add("ok");
+    loadReturns();
+  } catch (e) {
+    notice.textContent = e.message; notice.classList.add("err"); btn.disabled = false;
+  }
 }
 async function loadDocs() {
   const docs = await api("/api/knowledge/docs");
@@ -774,29 +1258,62 @@ async function testSearch() {
   } finally { searchBtn.disabled = false; }
 }
 let lastDraft = "";
+let lastDraftEventId = null;  // 草稿采纳埋点：发送时带回服务端判定
 async function aiDraft() {
   if (!currentConvId || draftBtn.disabled) return;
   draftBtn.disabled = true;
   draftBox.style.display = "block";
-  draftBox.textContent = "AI 正在检索知识库拟回复…";
+  draftBox.textContent = "Agent 正在识别意图并处理…";
   try {
     const qa = await api(`/api/conversations/${currentConvId}/ai-draft`, {method:"POST"});
     lastDraft = qa.answer;
+    lastDraftEventId = qa.draft_event_id || null;
+    if (qa.needs_human) {  // 会话已进入待人工队列，摘要已生成
+      if (qa.summary_zh) renderSummary(qa.summary_zh);
+      chatBadge.innerHTML = badgeHtml("waiting_human");
+      loadStats(); loadConversations();
+    }
+    const intentZh = {order_status:"订单查询", logistics_tracking:"物流跟踪",
+      return_request:"退货申请", refund:"退款", address_change:"改地址",
+      cancel_order:"取消订单", complaint:"投诉", wholesale:"批发询盘",
+      product_info:"产品咨询", general_qa:"通用问答", greeting:"打招呼",
+      compliance_risk:"合规风险", prompt_injection:"提示注入"};
+    const usage = qa.usage || {};
+    const usageText = usage.provider
+      ? `${usage.provider} / ${usage.model} · token 估算 ${usage.total_tokens_est}`
+        + ` · 成本 $${Number(usage.estimated_cost_usd || 0) === 0 ? "0"
+            : Number(usage.estimated_cost_usd).toFixed(4)}`
+        + (usage.fallback_reason ? ` · ${usage.fallback_reason}` : "")
+      : "";
+    const traceHtml = (qa.state_trace || []).map((t, i) =>
+      `${i ? '<span class="arrow">→</span>' : ""}<span class="step">${t.to}</span>`).join("");
+    const toolHtml = (qa.tool_calls || []).map(t =>
+      `<div class="tool-card"><span class="mono">${t.name}</span><span>${t.summary || ""}</span>
+       <span class="tool-meta">${t.ok ? "成功" : "失败"} · ${Math.round(t.duration_ms)}ms</span></div>`).join("");
     draftBox.innerHTML = `
       <div class="draft-meta"><strong>AI 草稿</strong>
+        <span class="badge b-ai_handling"><span class="dot"></span>${intentZh[qa.intent] || qa.intent || "问答"}</span>
         <span class="badge ${qa.needs_human ? "b-waiting_human" : "b-ai_handling"}">
           <span class="dot"></span>${qa.needs_human ? "建议转人工" : "可直接发送"}</span>
         <span>置信度 ${Math.round(qa.confidence*100)}%</span>
-        ${qa.reason ? `<span>${qa.reason}</span>` : ""}</div>
+        ${qa.compliance_blocked
+          ? '<span class="badge b-waiting_human"><span class="dot"></span>合规拦截</span>' : ""}
+        ${qa.reason ? `<span>${qa.reason}</span>` : ""}
+        ${usageText ? `<span>${usageText}</span>` : ""}</div>
+      ${traceHtml ? `<div class="trace" aria-label="Agent 状态流转">${traceHtml}</div>` : ""}
+      ${toolHtml}
       <div class="draft-text"></div>
       <div class="draft-cites"></div>
       <div class="draft-actions">
-        <button class="btn btn-primary" onclick="useDraft()">填入输入框</button>
-        <button class="btn btn-ghost" onclick="draftBox.style.display='none'">关闭草稿</button>
+        ${qa.compliance_blocked ? "" :
+          '<button class="btn btn-primary" onclick="useDraft()">填入输入框</button>'}
+        <button class="btn btn-ghost" onclick="discardDraft()">弃用草稿</button>
       </div>`;
     draftBox.querySelector(".draft-text").textContent = qa.answer;
     draftBox.querySelector(".draft-cites").textContent =
-      qa.citations.length ? "引用：" + citeText(qa.citations) : "无引用依据";
+      qa.citations.length ? "引用：" + citeText(qa.citations)
+      : (qa.tool_calls && qa.tool_calls.length
+          ? "依据：上方工具查询结果（订单/物流系统数据）" : "无引用依据");
   } catch (e) {
     draftBox.textContent = "生成草稿失败：" + e.message;
   } finally { draftBtn.disabled = false; }
@@ -804,6 +1321,760 @@ async function aiDraft() {
 function useDraft() {
   replyBody.value = lastDraft;
   replyBody.focus();
+}
+async function discardDraft() {
+  draftBox.style.display = "none";
+  if (currentConvId && lastDraftEventId) {
+    const id = lastDraftEventId;
+    lastDraftEventId = null;
+    api(`/api/conversations/${currentConvId}/draft-discard`,
+        {method:"POST", body: JSON.stringify({draft_event_id: id})}).catch(() => {});
+  }
+}
+
+/* ===== 数据分析面板（阶段3） ===== */
+function pct(v) { return v == null ? "—" : Math.round(v * 100) + "%"; }
+function fmtMinutes(v) {
+  if (v == null) return "—";
+  if (v < 60) return v.toFixed(v < 10 ? 1 : 0) + " 分钟";
+  return (v / 60).toFixed(1) + " 小时";
+}
+function setAnalyticsDays(days) { analyticsDays = days; loadAnalytics(); }
+
+function barRowsHtml(items, color) {
+  const max = Math.max(...items.map(i => i.count), 1);
+  return items.map(i => `
+    <div class="bar-row">
+      <span class="bar-label">${i.label}</span>
+      <svg class="bar-track" width="100%" height="10" role="img"
+           aria-label="${i.label} ${i.count} 条">
+        <rect x="0" y="1" width="100%" height="8" rx="4" fill="var(--color-border)"/>
+        <rect x="0" y="1" width="${(i.count / max * 100).toFixed(1)}%" height="8" rx="4" fill="${color}"/>
+      </svg>
+      <span class="bar-value">${i.count} · ${pct(i.share)}</span>
+    </div>`).join("");
+}
+
+function trendSvg(trend) {
+  const W = 560, H = 150, PAD = 8;
+  const max = Math.max(...trend.map(t => t.conversations), 1);
+  const x = i => PAD + i * (W - PAD * 2) / Math.max(trend.length - 1, 1);
+  const y = v => H - 22 - (v / max) * (H - 44);
+  const series = [
+    ["conversations", "var(--color-action)", "会话量"],
+    ["resolved", "var(--color-success)", "已解决"],
+    ["handoffs", "var(--color-danger)", "转人工"],
+  ];
+  const lines = series.map(([key, color]) => {
+    const pts = trend.map((t, i) => `${x(i).toFixed(1)},${y(t[key]).toFixed(1)}`).join(" ");
+    const dots = trend.map((t, i) =>
+      `<circle cx="${x(i).toFixed(1)}" cy="${y(t[key]).toFixed(1)}" r="2.5" fill="${color}"><title>${t.date} ${t[key]}</title></circle>`).join("");
+    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/>${dots}`;
+  }).join("");
+  const first = trend[0], last = trend[trend.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="每日会话量、已解决与转人工趋势">
+    <line x1="${PAD}" y1="${H - 22}" x2="${W - PAD}" y2="${H - 22}" stroke="var(--color-border)"/>
+    <text x="${PAD}" y="14" font-size="12" fill="var(--color-text-muted)">峰值 ${max} 条/日</text>
+    ${lines}
+    <text x="${PAD}" y="${H - 6}" font-size="12" fill="var(--color-text-muted)">${first.date.slice(5)}</text>
+    <text x="${W - PAD}" y="${H - 6}" font-size="12" text-anchor="end" fill="var(--color-text-muted)">${last.date.slice(5)}</text>
+  </svg>
+  <div class="legend">${series.map(([, color, label]) =>
+    `<span><span class="dot" style="background:${color}"></span>${label}</span>`).join("")}</div>`;
+}
+
+const ROUTE_ZH = {default:"默认路由", complex_intent:"复杂意图",
+  low_confidence:"低置信度", spanish:"西语", agent_local_rules:"本地规则",
+  routing_disabled:"路由已关闭", seed_backfill_local:"历史演示回填"};
+function usageHtml(u) {
+  if (!u || !u.calls) {
+    return '<div class="state-note">窗口内暂无问答/Agent 调用记录，'
+      + '产生调用后这里显示 token 估算与成本</div>';
+  }
+  const money = v => Number(v || 0) === 0 ? "$0"
+    : "$" + Number(v).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  const PROVIDER_ZH = {local_extractive:"本地抽取式", local_rules:"本地规则",
+    openai_compatible:"外部 OpenAI 兼容", local_extractive_fallback:"本地抽取式（降级）"};
+  const rows = (items, key) => items.map(i => `<tr>
+      <td class="mono">${key === "route_rule" ? (ROUTE_ZH[i[key]] || i[key])
+        : (PROVIDER_ZH[i[key]] || i[key])}</td>
+      <td class="num">${i.calls}</td>
+      <td class="num">${i.total_tokens_est.toLocaleString()}</td>
+      <td class="num">${money(i.estimated_cost_usd)}</td>
+      <td class="num">${i.avg_duration_ms}ms</td></tr>`).join("");
+  const table = (title, items, key) => `
+    <div class="field"><label>${title}</label>
+    <div class="table-wrap"><table class="mini-table usage-table"><thead><tr><th>名称</th>
+      <th class="num">调用</th><th class="num">token 估算</th>
+      <th class="num">估算成本</th><th class="num">平均耗时</th></tr></thead>
+      <tbody>${rows(items, key)}</tbody></table></div></div>`;
+  return `
+    <div class="usage-kpis">
+      <div class="kpi"><div class="kpi-label">AI 调用</div>
+        <div class="kpi-value">${u.calls} 次</div>
+        <div class="kpi-note">问答 + Agent 轮次</div></div>
+      <div class="kpi"><div class="kpi-label">token 估算</div>
+        <div class="kpi-value">${u.total_tokens_est.toLocaleString()}</div>
+        <div class="kpi-note">输入 ${u.input_tokens_est.toLocaleString()}
+          · 输出 ${u.output_tokens_est.toLocaleString()}</div></div>
+      <div class="kpi"><div class="kpi-label">估算成本</div>
+        <div class="kpi-value">${money(u.estimated_cost_usd)}</div>
+        <div class="kpi-note">单次平均 ${money(u.avg_cost_per_call_usd)}</div></div>
+      <div class="kpi"><div class="kpi-label">本地运行占比</div>
+        <div class="kpi-value">${pct(u.local_share)}</div>
+        <div class="kpi-note">${u.local_calls} 次本地 · 落本地 ${u.fallback_calls} 次</div></div>
+      <div class="kpi"><div class="kpi-label">平均耗时</div>
+        <div class="kpi-value">${u.avg_duration_ms}ms</div>
+        <div class="kpi-note">${u.cost_note}</div></div>
+    </div>
+    <div class="analytics-grid">
+      <div>${table("按服务商", u.by_provider, "provider")}</div>
+      <div>${table("按路由决策", u.by_route, "route_rule")}</div>
+    </div>`;
+}
+
+function adoptionHtml(d) {
+  const total = Math.max(d.decided, 1);
+  const parts = [[d.adopted, "var(--color-success)"], [d.edited, "var(--color-action)"],
+                 [d.discarded, "var(--color-border-strong)"]];
+  let rects = "", x = 0;
+  for (const [n, color] of parts) {
+    if (!n) continue;
+    rects += `<rect x="${x.toFixed(1)}%" y="1" width="${(n / total * 100).toFixed(1)}%" height="10" fill="${color}"/>`;
+    x += n / total * 100;
+  }
+  return `<svg width="100%" height="12" role="img" aria-label="草稿采纳构成">
+      <rect x="0" y="1" width="100%" height="10" rx="5" fill="var(--color-border)"/>${rects}</svg>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--color-success)"></span>原样采纳 ${d.adopted}</span>
+      <span><span class="dot" style="background:var(--color-action)"></span>编辑后发送 ${d.edited}</span>
+      <span><span class="dot" style="background:var(--color-border-strong)"></span>弃用 ${d.discarded}</span>
+    </div>
+    <div class="state-note">生成 ${d.generated} 条，已判定 ${d.decided} 条；
+      采纳率（含编辑）${pct(d.adoption_rate)}，原样采纳 ${pct(d.exact_adopt_rate)}</div>`;
+}
+
+async function loadAnalytics() {
+  document.querySelectorAll(".segmented button").forEach(b =>
+    b.classList.toggle("active", Number(b.dataset.days) === analyticsDays));
+  analyticsBody.innerHTML = '<div class="state-note">加载中…</div>';
+  let ov, gaps;
+  try {
+    [ov, gaps] = await Promise.all([
+      api(`/api/analytics/overview?days=${analyticsDays}`),
+      api(`/api/analytics/knowledge-gaps?days=${analyticsDays}`),
+    ]);
+  } catch (e) {
+    analyticsBody.innerHTML =
+      `<div class="state-note err">分析数据加载失败：${e.message}
+       <button class="btn btn-secondary" style="margin-left:var(--space-2)" onclick="loadAnalytics()">重试</button></div>`;
+    return;
+  }
+  analyticsSub.textContent =
+    `近 ${ov.window_days} 天 · 会话 ${ov.total_conversations} 条 · 当前待人工 ${ov.waiting_human_now} 条`;
+  const kpis = [
+    ["AI 独立解决率", pct(ov.ai_resolution_rate),
+     `${ov.ai_resolved}/${ov.resolved} 条已解决全程无人工`],
+    ["转人工率", pct(ov.handoff_rate), `${ov.handoff_count} 条曾转人工`],
+    ["草稿采纳率", pct(ov.draft_adoption.adoption_rate),
+     `原样采纳 ${pct(ov.draft_adoption.exact_adopt_rate)}`],
+    ["平均首次响应", fmtMinutes(ov.avg_first_response_minutes), "买家首条到首条回复"],
+    ["平均解决时长", fmtMinutes(ov.avg_resolution_minutes), "创建到标记已解决"],
+  ];
+  const intentItems = ov.intent_distribution.map(i => ({label: i.label, ...i}));
+  const reasonItems = ov.handoff_reasons.map(r => ({
+    label: r.reason, count: r.count,
+    share: ov.handoff_count ? r.count / Math.max(
+      ov.handoff_reasons.reduce((s, x) => s + x.count, 0), 1) : null,
+  }));
+  const langZh = {en:"英文", zh:"中文", es:"西语"};
+  const distLine = items => items.map(i =>
+    `${i.label} ${i.count}（${pct(i.share)}）`).join(" · ") || "暂无数据";
+  const toolRows = ov.tool_stats.map(t => `<tr>
+      <td class="mono">${t.tool}</td><td class="num">${t.calls}</td>
+      <td class="num">${pct(t.success_rate)}</td><td class="num">${t.avg_ms}ms</td></tr>`).join("");
+  const gapRows = gaps.gaps.map(g => `
+    <div class="gap-row">
+      <div class="gap-head"><span class="gap-q"></span>
+        <span class="gap-meta">${g.count} 次 · 最近 ${fmtTime(g.last_seen)} · 置信度 ${pct(g.avg_confidence)}</span></div>
+      <div class="gap-samples"></div>
+      <div class="gap-action"></div>
+    </div>`).join("");
+  analyticsBody.innerHTML = `
+    <div class="kpi-row">${kpis.map(([label, value, note]) => `
+      <div class="kpi"><div class="kpi-label">${label}</div>
+        <div class="kpi-value">${value}</div>
+        <div class="kpi-note">${note}</div></div>`).join("")}
+    </div>
+    <div class="analytics-grid">
+      <div>
+        <div class="panel"><h3>会话量趋势</h3>${trendSvg(ov.daily_trend)}</div>
+        <div class="panel" style="margin-top:var(--space-4)"><h3>意图分布</h3>
+          ${intentItems.length ? barRowsHtml(intentItems, "var(--color-action)")
+            : '<div class="state-note">窗口内暂无会话</div>'}
+          <div class="state-note">语言：${distLine(ov.language_distribution.map(
+            i => ({label: langZh[i.language] || i.language, ...i})))}<br>
+            渠道：${distLine(ov.channel_distribution.map(
+            i => ({label: CHANNEL_ZH[i.channel] || i.channel, ...i})))}</div>
+        </div>
+        <div class="panel" style="margin-top:var(--space-4)"><h3>AI 草稿采纳</h3>
+          ${adoptionHtml(ov.draft_adoption)}</div>
+      </div>
+      <div>
+        <div class="panel"><h3>知识缺口 · 待补知识清单</h3>
+          <div class="state-note" style="padding-top:0">窗口内拒答 ${gaps.refused_total} 次，
+            同类问题出现 ≥${gaps.min_count} 次上榜（阈值可在设置中调整）</div>
+          <div id="gapList">${gapRows ||
+            '<div class="state-note">暂无达到阈值的知识缺口，知识库覆盖良好</div>'}</div>
+          ${gaps.gaps.length ? '<button class="btn btn-secondary" style="margin-top:var(--space-3)" onclick="showView(\'kb\')">去知识库补文档</button>' : ""}
+        </div>
+        <div class="panel" style="margin-top:var(--space-4)"><h3>转人工原因</h3>
+          ${reasonItems.length ? barRowsHtml(reasonItems, "var(--color-danger)")
+            : '<div class="state-note">窗口内暂无转人工记录</div>'}</div>
+        <div class="panel" style="margin-top:var(--space-4)"><h3>工具调用</h3>
+          ${toolRows ? `<table class="mini-table"><thead><tr><th>工具</th>
+            <th class="num">调用</th><th class="num">成功率</th><th class="num">平均耗时</th></tr></thead>
+            <tbody>${toolRows}</tbody></table>`
+            : '<div class="state-note">窗口内暂无工具调用</div>'}</div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:var(--space-4)">
+      <h3>用量与成本</h3>${usageHtml(ov.usage)}</div>`;
+  // 知识缺口文本用 textContent 填充，防买家原文注入 HTML
+  const rows = analyticsBody.querySelectorAll(".gap-row");
+  gaps.gaps.forEach((g, i) => {
+    rows[i].querySelector(".gap-q").textContent = g.representative_question;
+    rows[i].querySelector(".gap-samples").textContent =
+      "示例：" + g.sample_questions.join(" / ");
+    rows[i].querySelector(".gap-action").textContent = g.suggested_topic;
+  });
+}
+
+
+/* ===== 渠道接入 + 开通向导 + 演示站（阶段5） ===== */
+function esc(t) {
+  return String(t ?? "").replace(/[&<>"']/g, ch =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+const CHANNEL_STATUS_BADGE = {connected:"b-resolved", simulation:"b-pending",
+  configured:"b-ai_handling", not_configured:"b-waiting_human"};
+let wizardToken = "";
+let wizardIdemKey = "";
+function channelsNotice(text, ok) {
+  const n = document.getElementById("channelsNotice");
+  n.className = "notice " + (ok ? "ok" : "err");
+  n.textContent = text;
+}
+async function apiWithToken(path, tok, options = {}) {
+  const resp = await fetch(path, {...options, headers:
+    {"Content-Type":"application/json", "Authorization":"Bearer " + tok}});
+  if (!resp.ok) throw new Error((await resp.json().catch(()=>({}))).detail || resp.statusText);
+  return resp.json();
+}
+async function loadChannelsView() {
+  channelsBody.innerHTML = '<div class="state-note">加载中…</div>';
+  let data, keys, demo;
+  try {
+    [data, keys, demo] = await Promise.all([
+      api("/api/channels"), api("/api/channels/web/api-keys"),
+      api("/api/demo/status")]);
+  } catch (e) {
+    channelsBody.innerHTML = `<div class="state-note err">渠道状态加载失败：${esc(e.message)}
+      <button class="btn btn-secondary" style="margin-left:var(--space-2)" onclick="loadChannelsView()">重试</button></div>`;
+    return;
+  }
+  const rows = data.channels.map(c => `
+    <div class="channel-row">
+      <div class="channel-main">
+        <div class="channel-name">${esc(c.label)}
+          <span class="badge ${CHANNEL_STATUS_BADGE[c.status] || "b-pending"}">
+            <span class="dot"></span>${esc(c.status_label)}</span></div>
+        <div class="channel-detail">${esc(c.detail)}。${esc(c.note)}</div>
+        ${c.env_vars.length ? `<div class="channel-env"><span>环境变量</span>${c.env_vars.map(v =>
+          `<span class="env-chip">${esc(v)}${c.missing_env.includes(v) ? " 未配置" : " 已配置"}</span>`).join("")}</div>` : ""}
+      </div>
+    </div>`).join("");
+  const keyRows = keys.api_keys.length ? keys.api_keys.map(k => `
+    <div class="key-row">
+      <span class="mono">${esc(k.key_prefix)}…</span><span>${esc(k.name)}</span>
+      <span class="badge ${k.is_active ? "b-resolved" : "b-waiting_human"}">
+        <span class="dot"></span>${k.is_active ? "活跃" : "已吊销"}</span>
+      ${k.is_active ? `<button class="btn btn-ghost" onclick="revokeKey(${k.id}, this)">吊销此 Key</button>` : ""}
+    </div>`).join("")
+    : '<div class="state-note">还没有 API Key。生成后把 Key 填进独立站组件配置（X-API-Key 请求头）。</div>';
+  channelsBody.innerHTML = `
+  <div class="settings-grid">
+    <div>
+      <div class="panel"><h3>渠道状态</h3>${rows}
+        <div class="state-note">接入步骤、所需资质与环境变量见仓库 docs/channels.md。
+        公开演示当前${data.public_demo_enabled ? "开启（演示 Key 可用）" : "关闭（widget 必须店铺 Key）"}，
+        渠道模拟${data.simulation_enabled ? "开启" : "关闭"}。</div>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>网页组件 API Key</h3>
+        <div id="keyList">${keyRows}</div>
+        <div class="field" style="margin-top:var(--space-3)">
+          <label for="newKeyName">新 Key 名称</label>
+          <input id="newKeyName" value="独立站主站"></div>
+        <button class="btn btn-primary" id="createKeyBtn" onclick="createKey(this)">生成 API Key</button>
+        <div class="state-note">明文只显示一次，服务端只存哈希；吊销立即失效。</div>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>演示站</h3>
+        <div class="channel-detail">只读演示账号 ${esc(demo.demo_account)} 登录后只能查看，
+        写操作返回 403。买家演示页 /demo 与 /widget 共用客服组件。</div>
+        <div class="action-row">
+          <button class="btn btn-secondary" id="demoResetBtn" onclick="resetDemo(this)"
+            ${demo.can_reset && demo.reset_enabled ? "" : "disabled"}>重置演示数据</button>
+        </div>
+        <div class="state-note">${demo.can_reset
+          ? (demo.reset_enabled ? "重置只清只读演示租户并恢复种子快照，不动商家数据。"
+             : "演示重置已关闭（公开演示开关或环境变量）。")
+          : "当前账号不能重置演示数据（需商家管理员）。"}</div>
+      </div>
+    </div>
+    <div>
+      <div class="panel"><h3>模拟入站与同步</h3>
+        <div class="field"><label for="simBody">模拟买家消息</label>
+          <textarea id="simBody" rows="3">Hi, does the magnetic power bank work with an iPhone 15?</textarea></div>
+        <div class="action-row">
+          <button class="btn btn-secondary" onclick="simulateInbound('email', this)">模拟邮件入站</button>
+          <button class="btn btn-secondary" onclick="simulateInbound('amazon', this)">模拟亚马逊入站</button>
+          <button class="btn btn-secondary" onclick="simulateWhatsApp(this)">模拟 WhatsApp 入站</button>
+          <button class="btn btn-secondary" onclick="syncShopify(this)">Shopify 模拟同步</button>
+        </div>
+        <div class="state-note">模拟入站会生成真实会话与 AI 草稿；影子模式下只拟草稿不发送，
+        策略判定写审计。Shopify 模拟数据来源标注 shopify_simulation。</div>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>新商家开通向导</h3>
+        <ol class="wizard-steps" id="wizardSteps">
+          <li><span class="step-no">1</span>建租户与管理员账号
+            <span class="badge b-pending"><span class="dot"></span>待开始</span></li>
+          <li><span class="step-no">2</span>导入知识
+            <span class="badge b-pending"><span class="dot"></span>待开始</span></li>
+          <li><span class="step-no">3</span>选择渠道
+            <span class="badge b-pending"><span class="dot"></span>待开始</span></li>
+          <li><span class="step-no">4</span>选择自动回复策略
+            <span class="badge b-pending"><span class="dot"></span>待开始</span></li>
+        </ol>
+        <div class="field"><label for="wizTenant">商家名称</label>
+          <input id="wizTenant" placeholder="例如：东莞蓝牙耳机卖家"></div>
+        <div class="field-row">
+          <div class="field"><label for="wizEmail">管理员邮箱</label>
+            <input id="wizEmail" type="email" placeholder="admin@shop.example"></div>
+          <div class="field"><label for="wizPassword">初始密码（至少 8 位）</label>
+            <input id="wizPassword" type="password" autocomplete="new-password"></div>
+        </div>
+        <button class="btn btn-primary" id="wizStartBtn" onclick="wizardStart(this)">创建租户并继续</button>
+        <div id="wizardNext" style="margin-top:var(--space-4)"></div>
+      </div>
+    </div>
+  </div>`;
+}
+async function createKey(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/channels/web/api-keys", {method:"POST",
+      body: JSON.stringify({name: document.getElementById("newKeyName").value.trim()})});
+    channelsNotice("API Key 已生成（只显示一次）： " + r.api_key, true);
+    loadChannelsView();
+  } catch (e) { channelsNotice("生成失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function revokeKey(id, btn) {
+  btn.disabled = true;
+  try {
+    await api("/api/channels/web/api-keys/" + id, {method:"DELETE"});
+    channelsNotice("API Key 已吊销，组件凭此 Key 将被拒绝", true);
+    loadChannelsView();
+  } catch (e) { channelsNotice("吊销失败：" + e.message, false); btn.disabled = false; }
+}
+async function simulateInbound(kind, btn) {
+  btn.disabled = true;
+  try {
+    const body = document.getElementById("simBody").value.trim();
+    const r = await api(`/api/channels/${kind}/simulate-inbound`, {method:"POST",
+      body: JSON.stringify({customer_name:"模拟买家", email:"sim-buyer@example.com",
+        subject:"模拟入站", body})});
+    channelsNotice(`模拟入站已生成会话 #${r.conversation_id}（${CHANNEL_ZH[kind]}），` +
+      `意图 ${r.intent}，自动回复判定：${r.auto_reply.action}（${r.auto_reply.reason}）`, true);
+    loadStats().catch(()=>{});
+  } catch (e) { channelsNotice("模拟入站失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function simulateWhatsApp(btn) {
+  btn.disabled = true;
+  try {
+    const body = document.getElementById("simBody").value.trim();
+    const payload = {entry:[{changes:[{value:{
+      contacts:[{wa_id:"15550001111", profile:{name:"Sim Buyer"}}],
+      messages:[{from:"15550001111", id:"wamid.sim1", type:"text",
+                 text:{body}}]}}]}]};
+    const r = await api("/api/channels/whatsapp/simulate-webhook",
+      {method:"POST", body: JSON.stringify(payload)});
+    const c = r.conversations[0];
+    channelsNotice(`WhatsApp 模拟入站已生成会话 #${c.conversation_id}，` +
+      `自动回复判定：${c.auto_reply.action}（${c.auto_reply.reason}）`, true);
+    loadStats().catch(()=>{});
+  } catch (e) { channelsNotice("模拟入站失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function syncShopify(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/channels/shopify/sync", {method:"POST",
+      body: JSON.stringify({mode:"simulation"})});
+    channelsNotice(`Shopify 同步完成（${r.source}）：产品新建 ${r.products.created}/更新 ${r.products.updated}，` +
+      `订单新建 ${r.orders.created}/更新 ${r.orders.updated}`, true);
+  } catch (e) { channelsNotice("同步失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function resetDemo(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/demo/reset", {method:"POST"});
+    channelsNotice(r.detail, true);
+  } catch (e) { channelsNotice("重置失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+function renderWizardSteps(status) {
+  const badge = st => st === "done"
+    ? '<span class="badge b-resolved"><span class="dot"></span>已完成</span>'
+    : st === "skipped"
+    ? '<span class="badge b-ai_handling"><span class="dot"></span>已跳过</span>'
+    : '<span class="badge b-pending"><span class="dot"></span>待完成</span>';
+  document.getElementById("wizardSteps").innerHTML = status.steps.map((st, i) =>
+    `<li><span class="step-no">${i+1}</span>${esc(st.label)} ${badge(st.status)}</li>`).join("");
+}
+async function wizardStart(btn) {
+  btn.disabled = true;
+  if (!wizardIdemKey) wizardIdemKey =
+    "wiz-" + Math.random().toString(36).slice(2, 12);
+  try {
+    const r = await api("/api/onboarding/start", {method:"POST", body: JSON.stringify({
+      tenant_name: document.getElementById("wizTenant").value.trim(),
+      admin_email: document.getElementById("wizEmail").value.trim(),
+      admin_password: document.getElementById("wizPassword").value,
+      idempotency_key: wizardIdemKey})});
+    wizardToken = r.admin_token;
+    renderWizardSteps(r);
+    channelsNotice(`租户「${r.tenant_name}」已创建，管理员 ${r.admin_email}，继续导入知识`, true);
+    document.getElementById("wizardNext").innerHTML = `
+      <div class="field"><label for="wizKbTitle">知识标题</label>
+        <input id="wizKbTitle" value="退换货政策"></div>
+      <div class="field"><label for="wizKbContent">知识内容</label>
+        <textarea id="wizKbContent" rows="4">签收后 30 天内可申请退换货，商品需保持完好并保留原包装。</textarea></div>
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="wizardKnowledge(false, this)">导入知识并继续</button>
+        <button class="btn btn-ghost" onclick="wizardKnowledge(true, this)">跳过导入</button>
+      </div>`;
+  } catch (e) { channelsNotice("开通失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function wizardKnowledge(skip, btn) {
+  btn.disabled = true;
+  try {
+    const r = await apiWithToken("/api/onboarding/steps/knowledge", wizardToken,
+      {method:"POST", body: JSON.stringify({skip,
+        title: document.getElementById("wizKbTitle").value.trim(),
+        content: document.getElementById("wizKbContent").value.trim()})});
+    renderWizardSteps(r);
+    document.getElementById("wizardNext").innerHTML = `
+      <div class="field"><label>选择渠道</label>
+        <div class="intent-checks" id="wizChannels">
+          ${["web","email","shopify","whatsapp","amazon"].map(k =>
+            `<label><input type="checkbox" value="${k}" ${k==="web"||k==="email"?"checked":""}>
+             ${CHANNEL_ZH[k] || k}</label>`).join("")}
+        </div></div>
+      <button class="btn btn-primary" onclick="wizardChannels(this)">保存渠道并继续</button>`;
+  } catch (e) { channelsNotice("导入失败：" + e.message, false); btn.disabled = false; }
+}
+async function wizardChannels(btn) {
+  btn.disabled = true;
+  try {
+    const kinds = [...document.querySelectorAll("#wizChannels input:checked")]
+      .map(el => el.value);
+    const r = await apiWithToken("/api/onboarding/steps/channels", wizardToken,
+      {method:"POST", body: JSON.stringify({kinds})});
+    renderWizardSteps(r);
+    document.getElementById("wizardNext").innerHTML = `
+      <label class="switch-row">
+        <input type="checkbox" id="wizShadow" checked>
+        <span>影子模式（推荐先开）
+          <span class="switch-note">AI 只拟草稿不自动发送，跑一周看准确率再按意图放开</span></span>
+      </label>
+      <div class="field"><label for="wizThreshold">自动发送置信度阈值（0–1）</label>
+        <input id="wizThreshold" type="number" step="0.05" min="0" max="1" value="0.8"></div>
+      <button class="btn btn-primary" onclick="wizardAutoReply(this)">保存策略并完成开通</button>`;
+  } catch (e) { channelsNotice("保存渠道失败：" + e.message, false); btn.disabled = false; }
+}
+async function wizardAutoReply(btn) {
+  btn.disabled = true;
+  try {
+    const shadow = document.getElementById("wizShadow").checked;
+    const r = await apiWithToken("/api/onboarding/steps/auto-reply", wizardToken,
+      {method:"POST", body: JSON.stringify({shadow_mode: shadow,
+        auto_reply_enabled: !shadow,
+        confidence_threshold: Number(document.getElementById("wizThreshold").value)})});
+    renderWizardSteps(r);
+    wizardIdemKey = "";
+    document.getElementById("wizardNext").innerHTML =
+      '<div class="state-note">开通完成：新商家可用管理员账号登录工作台，' +
+      '渠道真实密钥按 docs/channels.md 配置环境变量后生效。</div>';
+    channelsNotice("新商家开通完成", true);
+  } catch (e) { channelsNotice("保存策略失败：" + e.message, false); btn.disabled = false; }
+}
+
+/* ===== 设置中心（阶段3/4：队列/分析/快捷回复/模型路由/合规预检） ===== */
+let settingsIntentOptions = [];
+async function loadSettingsView() {
+  settingsBody.innerHTML = '<div class="state-note">加载中…</div>';
+  let data;
+  try {
+    data = await api("/api/settings");
+  } catch (e) {
+    settingsBody.innerHTML = `<div class="state-note err">设置加载失败：${e.message}
+      <button class="btn btn-secondary" style="margin-left:var(--space-2)" onclick="loadSettingsView()">重试</button></div>`;
+    return;
+  }
+  shopSettings = data.settings;
+  settingsIntentOptions = data.intent_options;
+  const s = shopSettings, dis = data.can_edit ? "" : "disabled";
+  const numField = (id, label, value, step, note) => `
+    <div class="field"><label for="${id}">${label}</label>
+      <input id="${id}" type="number" step="${step}" value="${value}" ${dis}>
+      ${note ? `<div class="state-note" style="padding:var(--space-1) 0 0">${note}</div>` : ""}</div>`;
+  const switchRow = (id, label, note, checked) => `
+    <label class="switch-row">
+      <input type="checkbox" id="${id}" ${checked ? "checked" : ""} ${dis}>
+      <span>${label}<span class="switch-note">${note}</span></span>
+    </label>`;
+  const routeField = (id, label, provider, model) => `
+    <div class="field-row">
+      <div class="field"><label for="${id}Provider">${label}服务商</label>
+        <select id="${id}Provider" ${dis}>
+          <option value="local_extractive" ${provider === "local_extractive" ? "selected" : ""}>本地抽取式（成本 0）</option>
+          <option value="openai_compatible" ${provider === "openai_compatible" ? "selected" : ""}>外部 OpenAI 兼容</option>
+        </select></div>
+      <div class="field"><label for="${id}Model">${label}模型</label>
+        <input id="${id}Model" type="text" ${dis}></div>
+    </div>`;
+  settingsBody.innerHTML = `
+  ${data.can_edit ? "" : '<div class="state-note">当前角色只能查看设置，修改需管理员账号。</div>'}
+  <div class="settings-grid">
+    <div>
+      <div class="panel"><h3>待人工队列排序</h3>
+        <label class="switch-row">
+          <input type="checkbox" id="setQueueSort" ${s.queue_sort_enabled ? "checked" : ""} ${dis}>
+          <span>按紧急度排序
+            <span class="switch-note">高风险意图优先，等待越久越靠前；关闭后按更新时间倒序</span></span>
+        </label>
+        <div class="field-row">
+          ${numField("setRiskWeight", "高风险意图基础分", s.queue_risk_weight, "0.5")}
+          ${numField("setMediumWeight", "中风险基础分", s.queue_medium_risk_weight, "0.5")}
+        </div>
+        <div class="field-row">
+          ${numField("setPriorityWeight", "高优先级加分", s.queue_priority_weight, "0.5")}
+          ${numField("setWaitWeight", "等待每多 1 小时加分", s.queue_wait_weight_per_hour, "0.1")}
+        </div>
+        ${numField("setWaitCap", "等待计分封顶（小时）", s.queue_wait_cap_hours, "1",
+                   "防止陈年会话永远压在队列最前")}
+        <div class="field"><label>高风险意图（优先处理）</label>
+          <div class="intent-checks" id="setRiskIntents">
+            ${settingsIntentOptions.map(o => `
+              <label><input type="checkbox" value="${o.intent}"
+                ${s.queue_high_risk_intents.includes(o.intent) ? "checked" : ""} ${dis}>
+                ${o.label}</label>`).join("")}
+          </div></div>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>分析与埋点</h3>
+        <div class="field-row">
+          ${numField("setAnalyticsDays", "分析默认窗口（天）", s.analytics_window_days, "1")}
+          ${numField("setGapMin", "知识缺口上榜次数", s.knowledge_gap_min_count, "1",
+                     "同类拒答问题达到该次数进入待补清单")}
+        </div>
+        <label class="switch-row">
+          <input type="checkbox" id="setDraftTracking" ${s.draft_adoption_tracking ? "checked" : ""} ${dis}>
+          <span>草稿采纳埋点
+            <span class="switch-note">记录采纳 / 编辑后发送 / 弃用，进分析面板</span></span>
+        </label>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>模型路由与成本</h3>
+        ${switchRow("setRoutingEnabled", "按意图 / 置信度 / 语言路由",
+          "决策顺序：复杂意图 → 低置信度 → 西语 → 默认；决策与用量写审计",
+          s.model_routing_enabled)}
+        <div class="state-note" style="padding-top:0">${data.external_llm_configured
+          ? "外部模型密钥已通过环境变量配置，指向外部的路由将真实调用并按下方单价估算成本。"
+          : "未配置真实 API 密钥：指向外部的路由会自动落本地抽取式并在审计中标注，成本为 0。"}</div>
+        ${routeField("setRouteDefault", "默认路由",
+          s.model_route_default_provider, s.model_route_default_model)}
+        ${routeField("setRouteComplex", "复杂意图路由",
+          s.model_route_complex_provider, s.model_route_complex_model)}
+        ${routeField("setRouteLowConf", "低置信度路由",
+          s.model_route_low_confidence_provider, s.model_route_low_confidence_model)}
+        ${numField("setLowConfThreshold", "低置信度阈值（0–1）",
+          s.model_route_low_confidence_threshold, "0.05",
+          "置信度低于该值走低置信度路由")}
+        ${routeField("setRouteSpanish", "西语路由",
+          s.model_route_spanish_provider, s.model_route_spanish_model)}
+        <div class="field-row">
+          ${numField("setCostInput", "外部模型输入单价（USD/1k token）",
+            s.model_cost_input_per_1k_usd, "0.001")}
+          ${numField("setCostOutput", "外部模型输出单价（USD/1k token）",
+            s.model_cost_output_per_1k_usd, "0.001")}
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="panel"><h3>快捷回复模板</h3>
+        <div id="cannedEditList"></div>
+        ${data.can_edit ? '<button class="btn btn-secondary" onclick="addCannedRow()">添加模板</button>' : ""}
+      </div>
+
+      <div class="panel" style="margin-top:var(--space-4)"><h3>自动回复策略</h3>
+        ${switchRow("setShadowMode", "影子模式（只拟草稿）",
+          "开启时 AI 只拟草稿不自动发送；开通新商家默认先开，跑一周看准确率再放开",
+          s.auto_reply_shadow_mode)}
+        ${switchRow("setAutoReplyEnabled", "自动回复总开关",
+          "影子模式关闭后才生效；高风险意图永远转人工，不自动发送",
+          s.auto_reply_enabled)}
+        <div class="field"><label>按意图放开清单（清单外只拟草稿）</label>
+          <div class="intent-checks" id="setAutoIntents">
+            ${settingsIntentOptions.map(o => {
+              const highRisk = ["refund","address_change","cancel_order","complaint",
+                "wholesale","compliance_risk","prompt_injection"].includes(o.intent);
+              return `
+              <label><input type="checkbox" value="${o.intent}"
+                ${s.auto_reply_allowed_intents.includes(o.intent) && !highRisk ? "checked" : ""}
+                ${highRisk ? "disabled" : dis}>
+                ${o.label}${highRisk ? "（永不自动）" : ""}</label>`;}).join("")}
+          </div></div>
+        ${numField("setAutoThreshold", "自动发送置信度阈值（0–1）",
+          s.auto_reply_confidence_threshold, "0.05",
+          "置信度低于该值只拟草稿；每次判定写审计，可复盘为何没自动发")}
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>演示站与网页组件</h3>
+        ${switchRow("setPublicDemo", "公开演示开关",
+          "开启时买家演示页可用演示 Key（仅演示租户）；关闭后 widget 必须每店铺 API Key",
+          s.public_demo_enabled)}
+        ${numField("setWidgetRate", "网页组件限流（每访客每分钟）",
+          s.widget_rate_limit_per_minute, "1",
+          "超限返回 429；整店 Key 总量上限为该值 20 倍。API Key 在「渠道接入」页管理")}
+        <div class="state-note" style="padding-top:0">只读演示账号 demo@demo.uniserve
+          登录后写操作 403；演示数据重置在「渠道接入」页（仅商家管理员）。</div>
+      </div>
+      <div class="panel" style="margin-top:var(--space-4)"><h3>亚马逊沟通合规预检</h3>
+        ${switchRow("setComplianceEnabled", "发送前合规预检",
+          "人工发送与 AI 草稿生成均过检，违规拦截并给出原因",
+          s.compliance_check_enabled)}
+        ${switchRow("setComplianceAllChannels", "全部渠道生效",
+          "关闭后内置规则仅对亚马逊渠道生效；自定义禁用短语始终全渠道",
+          s.compliance_apply_all_channels)}
+        ${switchRow("setBlockReview", "拦截索评 / 索要好评",
+          "如「请给五星好评」「leave a 5-star review」",
+          s.compliance_block_review_solicitation)}
+        ${switchRow("setBlockIncentive", "拦截好评换激励",
+          "如礼品卡、返现、折扣换好评",
+          s.compliance_block_incentive_for_review)}
+        ${switchRow("setBlockOffPlatform", "拦截站外导流",
+          "如引导加微信、WhatsApp 或站外下单",
+          s.compliance_block_off_platform)}
+        ${switchRow("setBlockContact", "拦截索要联系方式",
+          "索要买家个人邮箱/电话；确认下单邮箱核对订单不拦截",
+          s.compliance_block_contact_request)}
+        <div class="field"><label for="setCustomPhrases">自定义禁用短语（每行一条）</label>
+          <textarea id="setCustomPhrases" rows="3" ${dis}
+            placeholder="例如：内部价"></textarea></div>
+      </div>
+    </div>
+  </div>
+  ${data.can_edit ? `<div style="margin-top:var(--space-4)">
+    <button class="btn btn-primary" id="settingsSaveBtn" onclick="saveSettings()">保存设置</button></div>` : ""}`;
+  const list = document.getElementById("cannedEditList");
+  for (const r of s.canned_replies) list.appendChild(cannedRowEl(r, data.can_edit));
+  document.getElementById("setRouteDefaultModel").value = s.model_route_default_model;
+  document.getElementById("setRouteComplexModel").value = s.model_route_complex_model;
+  document.getElementById("setRouteLowConfModel").value = s.model_route_low_confidence_model;
+  document.getElementById("setRouteSpanishModel").value = s.model_route_spanish_model;
+  document.getElementById("setCustomPhrases").value =
+    (s.compliance_custom_blocked_phrases || []).join("\n");
+}
+function cannedRowEl(r, canEdit) {
+  const row = document.createElement("div");
+  row.className = "canned-edit-row";
+  row.innerHTML = `
+    <input class="canned-title" aria-label="模板标题" ${canEdit ? "" : "disabled"}>
+    <textarea class="canned-body" rows="3" aria-label="模板内容" ${canEdit ? "" : "disabled"}></textarea>
+    ${canEdit ? '<button class="btn btn-ghost" onclick="this.parentElement.remove()">删除</button>' : ""}`;
+  row.querySelector(".canned-title").value = r.title;
+  row.querySelector(".canned-body").value = r.body;
+  return row;
+}
+function addCannedRow() {
+  document.getElementById("cannedEditList")
+    .appendChild(cannedRowEl({title:"新模板", body:""}, true));
+}
+async function saveSettings() {
+  const btn = document.getElementById("settingsSaveBtn");
+  const notice = document.getElementById("settingsNotice");
+  notice.className = "notice";
+  const num = id => Number(document.getElementById(id).value);
+  const patch = {
+    queue_sort_enabled: document.getElementById("setQueueSort").checked,
+    queue_risk_weight: num("setRiskWeight"),
+    queue_medium_risk_weight: num("setMediumWeight"),
+    queue_priority_weight: num("setPriorityWeight"),
+    queue_wait_weight_per_hour: num("setWaitWeight"),
+    queue_wait_cap_hours: num("setWaitCap"),
+    queue_high_risk_intents: [...document.querySelectorAll("#setRiskIntents input:checked")]
+      .map(el => el.value),
+    analytics_window_days: num("setAnalyticsDays"),
+    knowledge_gap_min_count: num("setGapMin"),
+    draft_adoption_tracking: document.getElementById("setDraftTracking").checked,
+    canned_replies: [...document.querySelectorAll(".canned-edit-row")].map(row => ({
+      title: row.querySelector(".canned-title").value.trim(),
+      body: row.querySelector(".canned-body").value.trim(),
+    })).filter(r => r.title && r.body),
+    model_routing_enabled: document.getElementById("setRoutingEnabled").checked,
+    model_route_default_provider: document.getElementById("setRouteDefaultProvider").value,
+    model_route_default_model: document.getElementById("setRouteDefaultModel").value.trim(),
+    model_route_complex_provider: document.getElementById("setRouteComplexProvider").value,
+    model_route_complex_model: document.getElementById("setRouteComplexModel").value.trim(),
+    model_route_low_confidence_provider: document.getElementById("setRouteLowConfProvider").value,
+    model_route_low_confidence_model: document.getElementById("setRouteLowConfModel").value.trim(),
+    model_route_low_confidence_threshold: num("setLowConfThreshold"),
+    model_route_spanish_provider: document.getElementById("setRouteSpanishProvider").value,
+    model_route_spanish_model: document.getElementById("setRouteSpanishModel").value.trim(),
+    model_cost_input_per_1k_usd: num("setCostInput"),
+    model_cost_output_per_1k_usd: num("setCostOutput"),
+    compliance_check_enabled: document.getElementById("setComplianceEnabled").checked,
+    compliance_apply_all_channels: document.getElementById("setComplianceAllChannels").checked,
+    compliance_block_review_solicitation: document.getElementById("setBlockReview").checked,
+    compliance_block_incentive_for_review: document.getElementById("setBlockIncentive").checked,
+    compliance_block_off_platform: document.getElementById("setBlockOffPlatform").checked,
+    compliance_block_contact_request: document.getElementById("setBlockContact").checked,
+    compliance_custom_blocked_phrases:
+      document.getElementById("setCustomPhrases").value
+        .split("\n").map(v => v.trim()).filter(Boolean),
+    auto_reply_shadow_mode: document.getElementById("setShadowMode").checked,
+    auto_reply_enabled: document.getElementById("setAutoReplyEnabled").checked,
+    auto_reply_allowed_intents: [...document.querySelectorAll("#setAutoIntents input:checked")]
+      .map(el => el.value),
+    auto_reply_confidence_threshold: num("setAutoThreshold"),
+    public_demo_enabled: document.getElementById("setPublicDemo").checked,
+    widget_rate_limit_per_minute: num("setWidgetRate"),
+  };
+  btn.disabled = true;
+  try {
+    const data = await api("/api/settings", {method:"PUT", body: JSON.stringify(patch)});
+    shopSettings = data.settings;
+    analyticsDays = shopSettings.analytics_window_days;
+    renderCannedRow();
+    loadConversations();
+    notice.textContent = "设置已保存，自动回复策略、队列排序、模型路由与合规规则已更新";
+    notice.classList.add("ok");
+  } catch (e) {
+    notice.textContent = "保存失败：" + e.message;
+    notice.classList.add("err");
+  } finally { btn.disabled = false; }
 }
 
 if (token) showApp().catch(() => logout());

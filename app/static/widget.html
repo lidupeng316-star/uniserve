@@ -89,7 +89,7 @@
 <div class="page">
   <div class="store">
     <h1>示例店铺 · 深圳 3C 配件</h1>
-    <p>网页客服组件演示（买家视角）：用英文、中文或西语提问，AI 依据商家知识库回复并标注引用；答不上来会转人工。</p>
+    <p>网页客服组件演示（买家视角）：用英文、中文或西语提问，可查产品、订单与物流、提交退货申请；答不上来会转人工。演示订单 112-4839201-7738456，邮箱 buyer2@example.com。</p>
   </div>
   <div class="products">
     <div class="product"><div class="name">Magnetic Power Bank 10000mAh</div><div class="price">USD 29.99</div></div>
@@ -100,10 +100,11 @@
   <section class="chat" aria-label="客服对话">
     <div class="chat-head">
       <div class="title">客服助手</div>
-      <div class="sub">通常几秒内回复 · 复杂问题转人工</div>
+      <div class="sub">支持多轮对话 · 查订单需订单号与下单邮箱</div>
     </div>
     <div id="messages" aria-live="polite"></div>
     <div class="quick">
+      <button class="chip" onclick="quickAsk(this)">Where is my package?</button>
       <button class="chip" onclick="quickAsk(this)">Does the power bank work with iPhone 15?</button>
       <button class="chip" onclick="quickAsk(this)">充电器能充 MacBook Air 吗？</button>
       <button class="chip" onclick="quickAsk(this)">¿Cuánto tarda el envío a Bogotá?</button>
@@ -117,6 +118,12 @@
 
 <script>
 const messages = document.getElementById("messages");
+/* 多轮会话标识：同一浏览器标签内保持，Agent 状态在服务端持久化 */
+let sessionKey = sessionStorage.getItem("uniserve_widget_session");
+if (!sessionKey) {
+  sessionKey = "w-" + Math.random().toString(36).slice(2, 12);
+  sessionStorage.setItem("uniserve_widget_session", sessionKey);
+}
 function addMsg(kind, who, text, extraHtml) {
   const div = document.createElement("div");
   div.className = "msg " + kind;
@@ -131,8 +138,12 @@ function addMsg(kind, who, text, extraHtml) {
   messages.scrollTop = messages.scrollHeight;
   return div;
 }
-addMsg("ai", "AI 客服", "Hi! Ask me about product specs, shipping, returns or warranty — in English, 中文 or Español.");
+addMsg("ai", "AI 客服", "Hi! Ask me about products, or say \"Where is my package?\" and I will ask for your order number — in English, 中文 or Español.");
 
+function escapeHtml(t) {
+  return t.replace(/[&<>"']/g, ch =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
 function quickAsk(btn) {
   document.getElementById("question").value = btn.textContent.trim();
   ask();
@@ -145,19 +156,26 @@ async function ask() {
   addMsg("buyer", "买家", q);
   input.value = "";
   btn.disabled = true;
-  const pending = addMsg("ai", "AI 客服", "正在检索知识库…");
+  const pending = addMsg("ai", "AI 客服", "正在处理…");
   try {
-    const resp = await fetch("/api/widget/ask", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question: q}),
+    const resp = await fetch("/api/widget/chat", {
+      method: "POST",
+      // 公开演示 Key（仅演示租户）；商家独立站应换成每店铺 API Key，
+      // 在工作台「渠道接入」页生成。公开演示关闭后此 Key 将被拒绝。
+      headers: {"Content-Type": "application/json",
+                "X-API-Key": "demo-widget-key"},
+      body: JSON.stringify({session_key: sessionKey, message: q}),
     });
-    if (!resp.ok) throw new Error("请求失败，请稍后重试");
+    if (!resp.ok) {
+      const detail = (await resp.json().catch(() => ({}))).detail;
+      throw new Error(detail || "请求失败，请稍后重试");
+    }
     const data = await resp.json();
     pending.remove();
     let extra = "";
     if (data.citations && data.citations.length) {
       extra += `<div class="cites">引用：${data.citations.map(c =>
-        `[${c.index}] ${c.doc_title}`).join("；")}</div>`;
+        `[${c.index}] ${escapeHtml(c.doc_title)}`).join("；")}</div>`;
     }
     if (data.needs_human) {
       extra += `<div><span class="handoff">已转人工客服跟进</span></div>`;

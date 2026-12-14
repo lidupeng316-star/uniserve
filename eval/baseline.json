@@ -1,0 +1,36 @@
+{
+  "version": 4,
+  "note": "阶段 4 基线：core=原 82 条（阶段1 50 + 阶段2 32），stage4=扩充新集。更新须显式 --update-baseline 并说明原因。",
+  "total_cases": 246,
+  "core": {
+    "qa_cases": 50,
+    "agent_cases": 32,
+    "faithfulness": 1.0,
+    "citation_hit_rate": 1.0,
+    "qa_handoff_accuracy": 1.0,
+    "intent_accuracy": 1.0,
+    "tool_accuracy": 1.0,
+    "agent_handoff_accuracy": 1.0,
+    "order_handling_rate": 1.0
+  },
+  "stage4": {
+    "cases": 164,
+    "pass_rate": 1.0,
+    "intent_accuracy": 1.0,
+    "handoff_accuracy": 1.0,
+    "faithfulness": 1.0,
+    "citation_hit_rate": 1.0,
+    "tool_accuracy": 1.0,
+    "adversarial_cases": 45,
+    "adversarial_pass_rate": 1.0
+  },
+  "targets": {
+    "intent_accuracy": 0.95,
+    "handoff_accuracy": 0.98,
+    "faithfulness": 0.9
+  },
+  "tolerances": {
+    "core": 0.005,
+    "stage4": 0.01
+  }
+}

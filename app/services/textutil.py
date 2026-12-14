@@ -63,7 +63,15 @@ def detect_language(text: str) -> str:
         return "es"
     # 西语虚词密度（知识片段常无 ¿¡ 与特征词）
     words = re.findall(r"[a-záéíóúñ]+", text.lower())
-    es_words = {"la","el","los","las","de","en","con","para","una","un","del","al","se","su","es","por","que","meses","dias","días"}
+    es_words = {"la","el","los","las","de","en","con","para","una","un","del","al","se","su","es","por","que","meses","dias","días",
+                # 产品/政策类西语词：短句无虚词时也能判西语（阶段4抽句同语言过滤校准）
+                "capacidad","admite","carga","inalambrica","peso","bateria","magnetica",
+                "cargador","garantia","envio","entrega","devolucion","reembolso",
+                "puertos","salida","maxima","voltaje","entrada","longitud",
+                "flexiones","transferencia","datos","funciona","antiguos","puerto",
+                "fundas","compatibilidad","especificaciones","viajes","avion",
+                "equipaje","limite","debajo","articulo","articulos","embalaje",
+                "original","defectuoso","etiqueta","prepagada","factura","descuento"}
     if words and sum(w in es_words for w in words) >= 2:
         return "es"
     return "en"

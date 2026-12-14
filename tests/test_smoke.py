@@ -50,14 +50,19 @@ def test_login_list_detail_reply_resolve_flow(client):
     assert me["role"] == "admin"
 
     convs = client.get("/api/conversations", headers=headers).json()
-    assert len(convs) == 10
+    # 阶段 0 种子 10 条 + 阶段 3 历史种子 34 条
+    assert len(convs) == 44
     # 对照租户的会话不可见
     assert all("Other tenant" not in c["subject"] for c in convs)
 
     waiting = client.get(
         "/api/conversations", params={"status": "waiting_human"}, headers=headers
     ).json()
-    assert len(waiting) == 2
+    assert len(waiting) == 5
+    # 阶段 3：待人工按紧急度排序，投诉（高风险+高优先+等待最久）排第一
+    assert waiting[0]["intent"] == "complaint"
+    assert waiting[0]["urgency_score"] >= waiting[-1]["urgency_score"]
+    assert waiting[0]["urgency_reasons"]
     amazon = client.get(
         "/api/conversations", params={"channel": "amazon"}, headers=headers
     ).json()
@@ -105,6 +110,9 @@ def test_products_orders_stats(client):
     assert order["shipment"]["status"] == "in_transit"
 
     stats = client.get("/api/stats", headers=headers).json()
-    assert stats["today_conversations"] == 10
-    # 前一个测试已把 1 条待人工会话标记解决，故为 1
-    assert stats["waiting_human"] == 1
+    # 阶段 0 种子 10 条在今日 + 阶段 3 待人工演示 1 条（等待 8 小时）
+    assert stats["today_conversations"] >= 10
+    # 前一个测试已把 1 条待人工会话标记解决，5 - 1 = 4
+    assert stats["waiting_human"] == 4
+    # 阶段 3：AI 独立解决为真实统计（种子中已解决且无人工消息的会话）
+    assert stats["ai_resolved"] >= 17

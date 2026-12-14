@@ -165,6 +165,9 @@ SYNONYMS = {
     "多重": ["重量"], "多长": ["长度"], "飞机": ["航空", "登机"],
     "long": ["length"], "heavy": ["weight"], "weigh": ["weight"],
     "运费": ["配送"], "快递": ["配送", "物流"],
+    "processing": ["processed"], "orders": ["order"],
+    "returns": ["return"], "refunds": ["refund"], "months": ["month"],
+    "supports": ["support"], "charges": ["charge"],
 }
 
 
