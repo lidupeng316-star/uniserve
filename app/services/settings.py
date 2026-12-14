@@ -32,6 +32,10 @@
   按意图放开清单 / 自动发送置信度阈值
 - public_demo_enabled       公开演示开关（关时 widget 必须每店铺 API Key）
 - widget_rate_limit_per_minute  网页组件每 Key 每分钟限流
+商家接入引导新增：
+- merchant_guide_dismissed  接入进度清单已关闭（全部完成后关闭不再打扰）
+- merchant_selected_channel 商家在接入中心选定的主渠道（空=未选）
+- merchant_shadow_confirmed 商家已确认开启影子模式（引导第 4 步）
 """
 import json
 import re
@@ -110,6 +114,10 @@ def default_settings() -> dict:
         # 阶段 5：公开演示与 widget 限流
         "public_demo_enabled": True,
         "widget_rate_limit_per_minute": config.WIDGET_RATE_LIMIT_PER_MINUTE,
+        # 商家接入引导：进度清单关闭状态 / 选定主渠道 / 影子模式已确认
+        "merchant_guide_dismissed": False,
+        "merchant_selected_channel": "",
+        "merchant_shadow_confirmed": False,
     }
 
 
@@ -137,6 +145,7 @@ _BOOL_FIELDS = {
     "compliance_block_off_platform",
     "compliance_block_contact_request",
     "auto_reply_enabled", "auto_reply_shadow_mode", "public_demo_enabled",
+    "merchant_guide_dismissed", "merchant_shadow_confirmed",
 }
 _PROVIDER_FIELDS = {
     "model_route_default_provider", "model_route_complex_provider",
@@ -208,6 +217,10 @@ def _validate(patch: dict) -> dict:
                 if phrase and phrase not in phrases:
                     phrases.append(phrase)
             clean[key] = phrases
+        elif key == "merchant_selected_channel":
+            if value not in ("", "web", "email", "shopify", "whatsapp", "amazon"):
+                raise HTTPException(status_code=422, detail="未知渠道")
+            clean[key] = value
         elif key == "canned_replies":
             if not isinstance(value, list) or len(value) > 30:
                 raise HTTPException(

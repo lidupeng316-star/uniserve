@@ -220,7 +220,7 @@ Agent 直接转人工；退货申请单的批准/驳回只能在工作台人工�
 
 渠道适配器统一接口：入站进统一会话模型，出站统一过合规预检并写发送日志，
 状态 API 与设置中心「渠道接入」页展示。**未接真实密钥，状态诚实标注**，
-接入步骤/资质/环境变量见 [docs/channels.md](docs/channels.md)。
+商家零基础接入见 [docs/merchant-guide.md](docs/merchant-guide.md)（工作台顶部四步清单+接入中心）；接入步骤/资质/环境变量见 [docs/channels.md](docs/channels.md)。
 
 | 渠道 Channel | 状态 Status | 已实现 Implemented |
 | --- | --- | --- |
@@ -273,6 +273,7 @@ app/
   seed_stage4.py     阶段 4 历史演示用量回填（本地成本 0，幂等）
   seed_stage5.py     阶段 5 只读演示租户 + 五渠道行补齐（幂等）
 docs/channels.md     五渠道接入说明（开通步骤/资质/环境变量/已知限制）
+docs/merchant-guide.md 商家快速上手（四步接入清单/渠道选择/测试消息/影子模式）
   static/            原生 JS 前端（index.html 工作台 / widget.html 客服组件）
 eval/                246 条评测集（核心 82 + 阶段4 扩充 164）+ 回归门禁与基线
 tests/               pytest 测试（53 条）

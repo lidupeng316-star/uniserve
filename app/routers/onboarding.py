@@ -1,5 +1,5 @@
 """开通向导 + 演示站 API（阶段 5）。"""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -10,6 +10,8 @@ from ..schemas import (
     OnboardingChannelsIn,
     OnboardingKnowledgeIn,
     OnboardingStartIn,
+    MerchantSelectChannelIn,
+    MerchantTestMessageIn,
 )
 from ..services import demo as demo_svc
 from ..services import onboarding as svc
@@ -70,3 +72,48 @@ def demo_reset(user: User = Depends(current_user),
                db: Session = Depends(get_db)):
     """演示数据一键重置：仅商家管理员 + 演示开关开启时可用。"""
     return demo_svc.reset_demo_data(db, user)
+
+
+# ---- 商家接入引导（零基础自助接入） ----
+
+@router.get("/onboarding/merchant-progress")
+def merchant_progress(user: User = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    """接入进度清单：四步状态由真实数据自动检测。"""
+    return svc.merchant_progress(db, user)
+
+
+@router.post("/onboarding/merchant/select-channel")
+def merchant_select_channel(body: MerchantSelectChannelIn,
+                            user: User = Depends(current_user),
+                            db: Session = Depends(get_db)):
+    return svc.merchant_select_channel(db, user, body.kind)
+
+
+@router.post("/onboarding/merchant/test-message")
+def merchant_test_message(body: MerchantTestMessageIn,
+                          user: User = Depends(current_user),
+                          db: Session = Depends(get_db)):
+    """模拟买家测试：消息真实进入工作台队列并生成 AI 拟回复。"""
+    return svc.merchant_test_message(db, user, body.preset_id)
+
+
+@router.post("/onboarding/merchant/enable-shadow")
+def merchant_enable_shadow(user: User = Depends(current_user),
+                           db: Session = Depends(get_db)):
+    return svc.merchant_enable_shadow(db, user)
+
+
+@router.post("/onboarding/merchant/dismiss-guide")
+def merchant_dismiss_guide(user: User = Depends(current_user),
+                           db: Session = Depends(get_db)):
+    return svc.merchant_dismiss_guide(db, user)
+
+
+@router.post("/onboarding/merchant/embed-code")
+def merchant_embed_code(request: Request,
+                        user: User = Depends(current_user),
+                        db: Session = Depends(get_db)):
+    """生成独立站嵌入代码（含新建店铺 API Key，明文只回一次）。"""
+    origin = str(request.base_url).rstrip("/")
+    return svc.merchant_embed_code(db, user, origin)

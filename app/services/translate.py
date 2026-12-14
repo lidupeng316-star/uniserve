@@ -21,6 +21,10 @@ from .textutil import detect_language
 
 # ---- 1) 精确句库：种子会话全部外语消息（买家/AI/人工）+ 高频客服句 ----
 _EXACT = {
+    # 商家接入引导模拟买家测试预置问题
+    "hi, does the magnetic power bank work with an iphone 15?":
+        "你好，磁吸充电宝能配 iPhone 15 使用吗？",
+    "where is my package?": "我的包裹到哪了？",
     # seed.py 主会话
     "hi, does the magnetic power bank work with an iphone 15 pro in a magsafe case?":
         "你好，磁吸充电宝能配 iPhone 15 Pro 的 MagSafe 手机壳使用吗？",

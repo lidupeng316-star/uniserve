@@ -215,3 +215,208 @@ def step_auto_reply(db: Session, user: User, *, shadow_mode: bool = True,
         "allowed_intents": settings["auto_reply_allowed_intents"],
         "confidence_threshold": settings["auto_reply_confidence_threshold"],
     }, user)
+
+
+# ---------------------------------------------------------------- 商家接入引导
+# 商家拿到网页后零基础自助接入：进度由真实数据自动检测，不靠商家自报勾选。
+# 四步：导入产品知识 -> 选择客户渠道 -> 发送测试消息 -> 开启影子模式。
+
+MERCHANT_TEST_PRESETS = [
+    {
+        "id": "product_en",
+        "label": "英文问产品兼容性",
+        "customer_name": "Test Buyer (Emma)",
+        "body": "Hi, does the magnetic power bank work with an iPhone 15?",
+        "language": "en",
+        "subject": "测试消息：产品兼容性",
+    },
+    {
+        "id": "logistics_en",
+        "label": "英文查物流",
+        "customer_name": "Test Buyer (Liam)",
+        "body": "Where is my package?",
+        "language": "en",
+        "subject": "测试消息：查物流",
+    },
+    {
+        "id": "shipping_es",
+        "label": "西语问运费时效",
+        "customer_name": "Test Buyer (Sofía)",
+        "body": "¿Cuánto tiempo tarda el envío a Bogotá y cuánto cuesta?",
+        "language": "es",
+        "subject": "测试消息：运费时效",
+    },
+]
+
+
+def merchant_progress(db: Session, user: User) -> dict:
+    """商家接入进度：每步状态由真实数据检测。
+
+    ① 知识库有生效文档；② 已选主渠道或任一渠道已就绪/已配置；
+    ③ 发过模拟买家测试消息（审计事件）；④ 已确认影子模式。
+    """
+    from sqlalchemy import func as _func
+
+    from ..models import AuditEvent, KnowledgeDoc
+
+    settings = get_settings(db, user.tenant_id)
+    doc_count = db.scalar(select(_func.count(KnowledgeDoc.id)).where(
+        KnowledgeDoc.tenant_id == user.tenant_id,
+        KnowledgeDoc.is_active.is_(True))) or 0
+    statuses = {c["kind"]: c for c in channels_svc.channel_statuses(
+        db, user.tenant_id)}
+    selected = settings.get("merchant_selected_channel") or ""
+    ready = [k for k, c in statuses.items()
+             if c["status"] in ("connected", "configured")]
+    channel_done = bool(selected or ready)
+    test_count = db.scalar(select(_func.count(AuditEvent.id)).where(
+        AuditEvent.tenant_id == user.tenant_id,
+        AuditEvent.event_type == "merchant_test_message")) or 0
+    shadow_done = bool(settings.get("merchant_shadow_confirmed"))
+    steps = [
+        {
+            "step": "knowledge", "label": "导入产品知识",
+            "hint": "把产品规格、退换货和物流政策告诉 AI，它才答得准",
+            "done": doc_count > 0,
+            "detail": f"已导入 {doc_count} 份文档" if doc_count else "还没有文档",
+            "action": "去导入知识", "view": "kb",
+        },
+        {
+            "step": "channel", "label": "选择客户渠道",
+            "hint": "客户从哪里来，就先接哪里：独立站、邮箱、Shopify 等",
+            "done": channel_done,
+            "detail": (f"已选：{statuses[selected]['label']}"
+                       if selected in statuses else
+                       ("已就绪：" + "、".join(
+                           statuses[k]["label"] for k in ready)
+                        if ready else "还没选渠道")),
+            "action": "去选渠道", "view": "channels",
+        },
+        {
+            "step": "test_message", "label": "发送测试消息",
+            "hint": "模拟一位买家提问，亲眼看看 AI 怎么拟回复",
+            "done": test_count > 0,
+            "detail": f"已发送 {test_count} 条测试消息" if test_count else "还没测试过",
+            "action": "发送测试消息", "view": "channels",
+        },
+        {
+            "step": "shadow_mode", "label": "开启影子模式",
+            "hint": "先让 AI 只拟草稿、人工确认发送，跑顺了再放开自动回复",
+            "done": shadow_done,
+            "detail": "影子模式已开启" if shadow_done else "还没开启",
+            "action": "开启影子模式", "view": "channels",
+        },
+    ]
+    done_count = sum(1 for s in steps if s["done"])
+    completed = done_count == len(steps)
+    dismissed = bool(settings.get("merchant_guide_dismissed"))
+    return {
+        "steps": steps,
+        "done_count": done_count,
+        "total": len(steps),
+        "completed": completed,
+        "dismissed": dismissed,
+        "show_guide": not dismissed,
+        "selected_channel": selected,
+        "shadow_mode": bool(settings.get("auto_reply_shadow_mode")),
+        "test_presets": [
+            {"id": p["id"], "label": p["label"], "body": p["body"]}
+            for p in MERCHANT_TEST_PRESETS],
+    }
+
+
+def _require_merchant_admin(user: User) -> None:
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=403, detail="只有管理员可以完成接入设置，客服账号请联系管理员")
+
+
+def merchant_select_channel(db: Session, user: User, kind: str) -> dict:
+    _require_merchant_admin(user)
+    if kind not in channels_svc.CHANNEL_SPECS:
+        raise HTTPException(status_code=422, detail="未知渠道")
+    channels_svc.ensure_channel(db, user.tenant_id, kind)
+    db.commit()
+    update_settings(db, user, {"merchant_selected_channel": kind})
+    audit.record(db, user.tenant_id, "merchant_channel_selected",
+                 actor=user.email, payload={"kind": kind}, commit=True)
+    return merchant_progress(db, user)
+
+
+def merchant_test_message(db: Session, user: User, preset_id: str) -> dict:
+    """模拟买家测试：真实走统一入站链路，消息进工作台队列。"""
+    _require_merchant_admin(user)
+    preset = next((p for p in MERCHANT_TEST_PRESETS if p["id"] == preset_id),
+                  None)
+    if preset is None:
+        raise HTTPException(status_code=422, detail="未知测试问题")
+    import secrets as _secrets
+
+    result = channels_svc.ingest_inbound(
+        db, user.tenant_id, "web",
+        customer_name=preset["customer_name"],
+        email="test-buyer@example.com",
+        body=preset["body"], subject=preset["subject"],
+        language=preset["language"],
+        external_id=f"merchant-test-{preset['id']}-{_secrets.token_hex(4)}",
+        actor=user.email, simulated=True)
+    audit.record(db, user.tenant_id, "merchant_test_message",
+                 actor=user.email,
+                 conversation_id=result["conversation_id"],
+                 payload={"preset_id": preset["id"]}, commit=True)
+    from .translate import translate_to_zh
+
+    draft = result.get("draft_answer") or ""
+    return {
+        **result,
+        "preset": {"id": preset["id"], "label": preset["label"],
+                   "body": preset["body"]},
+        "buyer_zh": translate_to_zh(preset["body"]),
+        "draft_zh": translate_to_zh(draft) if draft else None,
+        "progress": merchant_progress(db, user),
+    }
+
+
+def merchant_enable_shadow(db: Session, user: User) -> dict:
+    _require_merchant_admin(user)
+    update_settings(db, user, {
+        "auto_reply_shadow_mode": True,
+        "auto_reply_enabled": False,
+        "merchant_shadow_confirmed": True,
+    })
+    audit.record(db, user.tenant_id, "merchant_shadow_enabled",
+                 actor=user.email, payload={}, commit=True)
+    return merchant_progress(db, user)
+
+
+def merchant_dismiss_guide(db: Session, user: User) -> dict:
+    _require_merchant_admin(user)
+    update_settings(db, user, {"merchant_guide_dismissed": True})
+    return merchant_progress(db, user)
+
+
+def merchant_embed_code(db: Session, user: User, origin: str) -> dict:
+    """生成真实可用的独立站嵌入代码（新建店铺 API Key，明文只回一次）。"""
+    _require_merchant_admin(user)
+    origin = (origin or "").rstrip("/")
+    if not origin.startswith(("http://", "https://")):
+        raise HTTPException(status_code=422, detail="服务地址不合法")
+    created = channels_svc.create_api_key(
+        db, user.tenant_id, "独立站客服组件", user.email)
+    snippet = (
+        "<!-- UniServe 客服组件：贴到网站每个页面 </body> 之前 -->\n"
+        f'<script src="{origin}/static/embed.js" '
+        f'data-uniserve-key="{created["api_key"]}" '
+        f'data-uniserve-origin="{origin}" async></script>'
+    )
+    channels_svc.ensure_channel(db, user.tenant_id, "web")
+    db.commit()
+    if not get_settings(db, user.tenant_id).get("merchant_selected_channel"):
+        update_settings(db, user, {"merchant_selected_channel": "web"})
+    return {
+        "api_key": created["api_key"],
+        "key_prefix": created["key_prefix"],
+        "embed_code": snippet,
+        "note": "API Key 明文只显示这一次；嵌入代码里已包含它，请勿公开分享",
+        "progress": merchant_progress(db, user),
+    }

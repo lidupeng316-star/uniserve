@@ -160,3 +160,11 @@ class OnboardingAutoReplyIn(BaseModel):
     auto_reply_enabled: bool = False
     allowed_intents: list[str] | None = None
     confidence_threshold: float = 0.8
+
+
+class MerchantSelectChannelIn(BaseModel):
+    kind: str
+
+
+class MerchantTestMessageIn(BaseModel):
+    preset_id: str = "product_en"

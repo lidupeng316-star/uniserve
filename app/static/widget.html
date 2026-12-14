@@ -79,6 +79,11 @@
     .quick { padding:0 var(--space-4) var(--space-3); }
     .chip { min-height:44px; }
   }
+  /* 嵌入模式（商家独立站 iframe）：只留对话窗，隐藏演示店铺 */
+  body.embed .store, body.embed .products { display:none; }
+  body.embed .page { padding:0; max-width:none; }
+  body.embed .chat { margin-top:0; border:0; border-radius:0; box-shadow:none; height:100dvh; }
+  body.embed #messages { flex:1; max-height:none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration:0ms !important; }
     .btn:active { transform:none; }
@@ -118,6 +123,11 @@
 
 <script>
 const messages = document.getElementById("messages");
+/* 嵌入模式：商家独立站经 embed.js 以 iframe 打开，key 为店铺 API Key；
+   无 key 时回退公开演示 Key（仅演示租户）。 */
+const widgetParams = new URLSearchParams(location.search);
+const widgetKey = widgetParams.get("key") || "demo-widget-key";
+if (widgetParams.get("embed") === "1") document.body.classList.add("embed");
 /* 多轮会话标识：同一浏览器标签内保持，Agent 状态在服务端持久化 */
 let sessionKey = sessionStorage.getItem("uniserve_widget_session");
 if (!sessionKey) {
@@ -160,10 +170,8 @@ async function ask() {
   try {
     const resp = await fetch("/api/widget/chat", {
       method: "POST",
-      // 公开演示 Key（仅演示租户）；商家独立站应换成每店铺 API Key，
-      // 在工作台「渠道接入」页生成。公开演示关闭后此 Key 将被拒绝。
       headers: {"Content-Type": "application/json",
-                "X-API-Key": "demo-widget-key"},
+                "X-API-Key": widgetKey},
       body: JSON.stringify({session_key: sessionKey, message: q}),
     });
     if (!resp.ok) {

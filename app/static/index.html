@@ -99,7 +99,61 @@
   .shell {
     display:grid; height:100%;
     grid-template-columns:var(--sidebar-w) var(--queue-w) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
   }
+  .sidebar { grid-row:1 / -1; }
+  .queue, .detail, .knowledge, .returns, .analytics, .settings-view, .channels-view { grid-row:2; }
+  /* 商家接入进度清单（工作台顶部，四步自动检测） */
+  .merchant-guide {
+    grid-column:2 / -1; grid-row:1; display:none;
+    background:var(--color-surface); border-bottom:1px solid var(--color-border);
+    padding:var(--space-4) var(--space-5);
+  }
+  .merchant-guide.show { display:block; }
+  .guide-head { display:flex; align-items:center; gap:var(--space-3); flex-wrap:wrap; }
+  .guide-head h2 { font:600 var(--type-heading); margin:0; }
+  .guide-head .guide-sub { font:var(--type-small); color:var(--color-text-muted); }
+  .guide-head .spacer { flex:1; }
+  .guide-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:var(--space-3); margin-top:var(--space-3); list-style:none; padding:0; }
+  .guide-step { border:1px solid var(--color-border); border-radius:var(--radius-container);
+    padding:var(--space-3); display:flex; flex-direction:column; gap:var(--space-1); }
+  .guide-step.done { background:var(--color-success-soft); border-color:transparent; }
+  .guide-step .step-top { display:flex; align-items:center; gap:var(--space-2); }
+  .guide-step .step-no { width:22px; height:22px; border-radius:var(--radius-pill);
+    background:var(--color-action-soft); color:var(--color-action);
+    display:inline-flex; align-items:center; justify-content:center;
+    font:600 var(--type-caption); flex:none; }
+  .guide-step.done .step-no { background:var(--color-success); color:var(--color-on-action); }
+  .guide-step .step-label { font:600 var(--type-body); }
+  .guide-step .step-hint { font:var(--type-small); color:var(--color-text-secondary); flex:1; }
+  .guide-step .step-detail { font:var(--type-caption); color:var(--color-text-muted); }
+  .guide-step .btn { align-self:flex-start; margin-top:var(--space-1); }
+  @media (max-width:1279px) { .guide-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  /* 接入中心渠道卡片 */
+  .channel-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:var(--space-4); margin-top:var(--space-4); align-items:start; }
+  .channel-card .card-head { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+  .channel-card .card-head h3 { margin:0; }
+  .channel-card ol { margin:var(--space-2) 0; padding-left:var(--space-5);
+    font:var(--type-small); color:var(--color-text-secondary); }
+  .channel-card ol li { margin:var(--space-1) 0; }
+  .channel-card .card-note { font:var(--type-caption); color:var(--color-text-muted); margin-top:var(--space-2); }
+  .embed-code { width:100%; font-family:var(--font-mono); font-size:12px; line-height:18px;
+    background:var(--color-surface-sunken); border:1px solid var(--color-border);
+    border-radius:var(--radius-control); padding:var(--space-3); resize:vertical; }
+  .test-presets { display:flex; flex-direction:column; gap:var(--space-2); margin-top:var(--space-3); }
+  .test-preset { display:flex; gap:var(--space-3); align-items:center; text-align:left;
+    border:1px solid var(--color-border-strong); background:var(--color-surface);
+    border-radius:var(--radius-container); padding:var(--space-3); min-height:44px; width:100%; }
+  .test-preset:hover { background:var(--color-canvas); }
+  .test-preset .tp-label { font:600 var(--type-small); white-space:nowrap; }
+  .test-preset .tp-body { font:var(--type-small); color:var(--color-text-secondary);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .test-result { margin-top:var(--space-3); font:var(--type-small);
+    background:var(--color-action-soft); border-radius:var(--radius-container);
+    padding:var(--space-3) var(--space-4); display:none; }
+  .test-result.show { display:block; }
 
   /* 侧栏 */
   .sidebar {
@@ -247,7 +301,16 @@
   }
   /* 手机 <768：单栏主从导航 */
   @media (max-width:767px) {
-    .shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+    .shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); }
+    .sidebar { grid-row:1; }
+    .merchant-guide { grid-column:1 / -1; grid-row:2; padding:var(--space-3) var(--space-4);
+      max-height:46dvh; overflow-y:auto; }
+    .guide-steps { grid-template-columns:minmax(0,1fr); }
+    .guide-step .btn { min-height:44px; }
+    .queue, .detail, .knowledge, .returns, .analytics, .settings-view, .channels-view { grid-row:3; }
+    body.detail-open .merchant-guide { display:none; }
+    .channel-cards { grid-template-columns:minmax(0,1fr); }
+    .test-preset { flex-wrap:wrap; }
     .sidebar {
       flex-direction:row; align-items:center; gap:var(--space-3);
       padding:var(--space-2) var(--space-3); border-right:0;
@@ -273,6 +336,7 @@
     body.detail-open .detail { display:flex; }
     body.detail-open .sidebar { display:none; }
     body.detail-open .shell { grid-template-rows:minmax(0,1fr); }
+    body.detail-open .detail { grid-row:1; }
     #backBtn { display:inline-flex; min-height:44px; }
     .msg { max-width:88%; }
     #messages { padding:var(--space-3) var(--space-4); }
@@ -591,7 +655,8 @@
         <button class="nav-item" id="navAnalytics" onclick="showView('analytics')">
           <span class="dot dot-info"></span><span class="nav-text">数据分析</span></button>
         <button class="nav-item" id="navChannels" onclick="showView('channels')">
-          <span class="dot dot-info"></span><span class="nav-text">渠道接入</span></button>
+          <span class="dot dot-info"></span><span class="nav-text">接入中心</span>
+          <span class="count" id="countGuide">-</span></button>
         <button class="nav-item" id="navSettings" onclick="showView('settings')">
           <span class="dot dot-neutral"></span><span class="nav-text">设置</span></button>
         <a class="nav-item" href="/widget" target="_blank" rel="noopener" style="text-decoration:none">
@@ -608,6 +673,8 @@
         </div>
       </div>
     </aside>
+
+    <section class="merchant-guide" id="merchantGuide" aria-label="接入进度"></section>
 
     <section class="queue" aria-label="会话队列">
       <div class="queue-head">
@@ -654,7 +721,9 @@
         <label class="translate-toggle"><input type="checkbox" id="showZhToggle" checked onchange="toggleZh(this.checked)"> 显示中文译文</label>
         <div id="summary"></div>
       </div>
-      <div id="messages"><div class="detail-empty">从左侧队列选择一条会话查看详情</div></div>
+      <div id="messages"><div class="detail-empty">从左侧选择一条会话查看详情<br>
+        <span>还没有会话？去接入中心发一条模拟买家测试消息</span><br>
+        <button class="btn btn-secondary" style="margin-top:var(--space-3)" onclick="showView('channels')">去接入中心</button></div></div>
       <div id="draftBox" aria-live="polite"></div>
       <div id="cannedRow" aria-label="快捷回复模板"></div>
       <div class="notice" id="composerNotice" role="alert"
@@ -759,12 +828,12 @@
     </section>
 
 
-    <section class="channels-view" aria-label="渠道接入与开通向导">
+    <section class="channels-view" aria-label="接入中心">
       <div class="channels-wrap">
         <div class="view-head">
           <div>
-            <h2>渠道接入</h2>
-            <div class="sub">状态如实标注：模拟渠道不会真发消息，真实密钥只走环境变量</div>
+            <h2>接入中心</h2>
+            <div class="sub">选一个客户来源渠道，按卡片步骤接入；模拟渠道不会真发消息，状态如实标注</div>
           </div>
         </div>
         <div class="notice" id="channelsNotice" role="status" style="margin-top:var(--space-4)"></div>
@@ -855,6 +924,7 @@ async function showApp(user) {
   document.getElementById("userName").textContent = user.display_name;
   document.getElementById("userRole").textContent = user.role;
   refreshAll();
+  loadMerchantGuide().catch(() => {});
   loadDocs().catch(() => {});
   loadReturns().catch(() => {});
   loadShopSettings().catch(() => {});
@@ -865,6 +935,131 @@ async function loadShopSettings() {
   shopSettings = data.settings;
   analyticsDays = shopSettings.analytics_window_days || 30;
   renderCannedRow();
+}
+
+
+/* ===== 商家接入引导：四步清单，状态由服务端真实数据检测 ===== */
+let merchantProgress = null;
+async function loadMerchantGuide() {
+  merchantProgress = await api("/api/onboarding/merchant-progress");
+  renderMerchantGuide();
+  return merchantProgress;
+}
+function renderMerchantGuide() {
+  const box = document.getElementById("merchantGuide");
+  const p = merchantProgress;
+  const count = document.getElementById("countGuide");
+  if (count) count.textContent = p ? `${p.done_count}/${p.total}` : "-";
+  if (!p || !p.show_guide) { box.className = "merchant-guide"; box.innerHTML = ""; return; }
+  box.className = "merchant-guide show";
+  const steps = p.steps.map((st, i) => `
+    <li class="guide-step${st.done ? " done" : ""}">
+      <div class="step-top"><span class="step-no">${st.done ? "✓" : i + 1}</span>
+        <span class="step-label">${st.label}</span>
+        <span class="badge ${st.done ? "b-resolved" : "b-pending"}">
+          <span class="dot"></span>${st.done ? "已完成" : "待完成"}</span></div>
+      <div class="step-hint">${st.hint}</div>
+      <div class="step-detail">${st.detail}</div>
+      ${st.done ? "" : `<button class="btn btn-primary" onclick="goGuideStep('${st.step}')">${st.action}</button>`}
+    </li>`).join("");
+  box.innerHTML = `
+    <div class="guide-head">
+      <h2>${p.completed ? "接入完成，可以开始接待客户了" : "接入进度"}</h2>
+      <span class="guide-sub">已完成 ${p.done_count}/${p.total} 步${p.completed
+        ? "，客户消息会进入下方队列" : "，按顺序完成即可接到自己的客户"}</span>
+      <span class="spacer"></span>
+      ${p.completed
+        ? '<button class="btn btn-secondary" onclick="dismissGuide(this)">知道了，关闭清单</button>'
+        : '<button class="btn btn-ghost" onclick="dismissGuide(this)">稍后再说</button>'}
+    </div>
+    <ol class="guide-steps">${steps}</ol>`;
+}
+async function goGuideStep(step) {
+  if (step === "knowledge") { showView("kb"); document.getElementById("impTitle").focus(); return; }
+  showView("channels");
+  if (step === "test_message") {
+    setTimeout(() => document.getElementById("testPanel")?.scrollIntoView({behavior:"smooth"}), 80);
+  }
+  if (step === "shadow_mode") {
+    setTimeout(() => document.getElementById("shadowPanel")?.scrollIntoView({behavior:"smooth"}), 80);
+  }
+}
+async function dismissGuide(btn) {
+  btn.disabled = true;
+  try {
+    merchantProgress = await api("/api/onboarding/merchant/dismiss-guide", {method:"POST"});
+    renderMerchantGuide();
+  } catch (e) { btn.disabled = false; alert("关闭失败：" + e.message); }
+}
+async function selectChannel(kind, btn) {
+  btn.disabled = true;
+  try {
+    merchantProgress = await api("/api/onboarding/merchant/select-channel",
+      {method:"POST", body: JSON.stringify({kind})});
+    renderMerchantGuide();
+    channelsNotice("已选定主渠道，按卡片步骤完成接入后发一条测试消息验证", true);
+    loadChannelsView();
+  } catch (e) { channelsNotice("选择失败：" + e.message, false); btn.disabled = false; }
+}
+async function sendTestMessage(presetId, btn) {
+  btn.disabled = true;
+  const box = document.getElementById("testResult");
+  try {
+    const r = await api("/api/onboarding/merchant/test-message",
+      {method:"POST", body: JSON.stringify({preset_id: presetId})});
+    merchantProgress = r.progress;
+    renderMerchantGuide();
+    const zh = r.draft_zh && r.draft_zh.translation
+      ? `<div style="margin-top:var(--space-2)">中文译文：${esc(r.draft_zh.translation)}</div>` : "";
+    box.className = "test-result show";
+    box.innerHTML = `<strong>测试消息已进入工作台队列</strong>（会话 #${r.conversation_id}，
+      状态：${STATUS_ZH[r.status] || r.status}）<br>
+      AI 拟回复：${esc(r.draft_answer || "（已转人工，等待客服处理）")}${zh}
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="openTestConversation(${r.conversation_id})">去队列查看这条会话</button>
+      </div>`;
+    channelsNotice("测试消息已发送，AI 拟回复已生成", true);
+    refreshAll().catch(() => {});
+  } catch (e) { channelsNotice("测试消息发送失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+function openTestConversation(id) {
+  showView("inbox");
+  openConversation(id);
+}
+async function enableShadow(btn) {
+  btn.disabled = true;
+  try {
+    merchantProgress = await api("/api/onboarding/merchant/enable-shadow", {method:"POST"});
+    renderMerchantGuide();
+    channelsNotice("影子模式已开启：AI 只拟草稿，人工确认后才发送", true);
+    loadChannelsView();
+  } catch (e) { channelsNotice("开启失败：" + e.message, false); btn.disabled = false; }
+}
+async function generateEmbedCode(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/onboarding/merchant/embed-code", {method:"POST"});
+    merchantProgress = r.progress;
+    renderMerchantGuide();
+    const area = document.getElementById("embedCode");
+    area.value = r.embed_code;
+    area.style.display = "block";
+    document.getElementById("copyEmbedBtn").style.display = "inline-flex";
+    channelsNotice("嵌入代码已生成，复制后贴到网站每个页面 </body> 之前", true);
+  } catch (e) { channelsNotice("生成失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function copyEmbedCode(btn) {
+  const area = document.getElementById("embedCode");
+  try {
+    await navigator.clipboard.writeText(area.value);
+    channelsNotice("嵌入代码已复制，去网站后台粘贴即可", true);
+  } catch (e) {
+    area.select();
+    document.execCommand("copy");
+    channelsNotice("嵌入代码已复制，去网站后台粘贴即可", true);
+  }
 }
 
 async function refreshAll() { await Promise.all([loadStats(), loadConversations()]); }
@@ -911,7 +1106,11 @@ async function loadConversations() {
   queueSub.textContent = `共 ${list.length} 条` +
     (waiting && !statusFilter.value ? ` · 待人工 ${waiting} 条排在最前` : "");
   convList.innerHTML = list.length ? "" :
-    '<div class="empty">没有符合条件的会话<br><button class="btn btn-secondary" style="margin-top:var(--space-3)" onclick="setStatusFilter(\'\')">查看全部会话</button></div>';
+    (statusFilter.value || channelFilter.value
+      ? '<div class="empty">没有符合条件的会话<br><button class="btn btn-secondary" style="margin-top:var(--space-3)" onclick="setStatusFilter(\'\')">查看全部会话</button></div>'
+      : `<div class="empty">还没有客户消息<br>
+         <span>先去接入中心选渠道，再发一条测试消息看看效果</span><br>
+         <button class="btn btn-primary" style="margin-top:var(--space-3)" onclick="showView('channels')">去接入中心</button></div>`);
   for (const c of list) {
     const wrap = document.createElement("div");
     wrap.className = "conv-wrap";
@@ -1216,7 +1415,10 @@ async function reviewReturn(id, action, btn) {
 async function loadDocs() {
   const docs = await api("/api/knowledge/docs");
   countDocs.textContent = docs.length;
-  docList.innerHTML = docs.length ? "" : '<div class="empty">还没有文档，先在下方导入一份</div>';
+  docList.innerHTML = docs.length ? "" :
+    `<div class="empty">还没有产品知识，AI 无据可答<br>
+     <button class="btn btn-primary" style="margin-top:var(--space-3)"
+       onclick="document.getElementById('impTitle').focus()">导入第一份产品资料</button></div>`;
   for (const d of docs) {
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "doc-row";
@@ -1262,6 +1464,7 @@ async function importDoc() {
     notice.classList.add("ok");
     impContent.value = "";
     loadDocs();
+    loadMerchantGuide().catch(() => {});
   } catch (e) { notice.textContent = e.message; notice.classList.add("err"); }
   finally { importBtn.disabled = false; }
 }
@@ -1636,9 +1839,10 @@ async function loadChannelsView() {
   channelsBody.innerHTML = '<div class="state-note">加载中…</div>';
   let data, keys, demo;
   try {
-    [data, keys, demo] = await Promise.all([
+    [data, keys, demo, merchantProgress] = await Promise.all([
       api("/api/channels"), api("/api/channels/web/api-keys"),
-      api("/api/demo/status")]);
+      api("/api/demo/status"), api("/api/onboarding/merchant-progress")]);
+    renderMerchantGuide();
   } catch (e) {
     channelsBody.innerHTML = `<div class="state-note err">渠道状态加载失败：${esc(e.message)}
       <button class="btn btn-secondary" style="margin-left:var(--space-2)" onclick="loadChannelsView()">重试</button></div>`;
@@ -1663,7 +1867,117 @@ async function loadChannelsView() {
       ${k.is_active ? `<button class="btn btn-ghost" onclick="revokeKey(${k.id}, this)">吊销此 Key</button>` : ""}
     </div>`).join("")
     : '<div class="state-note">还没有 API Key。生成后把 Key 填进独立站组件配置（X-API-Key 请求头）。</div>';
-  channelsBody.innerHTML = `
+
+  const byKind = Object.fromEntries(data.channels.map(c => [c.kind, c]));
+  const selected = merchantProgress ? merchantProgress.selected_channel : "";
+  const statusBadge = c => `<span class="badge ${CHANNEL_STATUS_BADGE[c.status] || "b-pending"}">
+    <span class="dot"></span>${c.kind === "web" && c.status === "simulation"
+      ? "可接入（生成代码即可）"
+      : {connected:"已接入", configured:"已接入（待验证）",
+         simulation:"模拟演示", not_configured:"未接入"}[c.status] || esc(c.status_label)}</span>`;
+  const selectBtn = kind => selected === kind
+    ? '<span class="badge b-resolved"><span class="dot"></span>当前主渠道</span>'
+    : `<button class="btn btn-secondary" onclick="selectChannel('${kind}', this)">选为我的主渠道</button>`;
+  const presets = (merchantProgress ? merchantProgress.test_presets : []).map(pr => `
+    <button class="test-preset" onclick="sendTestMessage('${pr.id}', this)">
+      <span class="tp-label">${esc(pr.label)}</span>
+      <span class="tp-body">${esc(pr.body)}</span>
+    </button>`).join("");
+  const shadowDone = merchantProgress && merchantProgress.steps
+    .find(st => st.step === "shadow_mode")?.done;
+  const merchantCards = `
+  <div style="margin-top:var(--space-4)"><h3 style="font:600 var(--type-heading);margin:0 0 var(--space-2)">客户从哪里来？选一个渠道接入</h3>
+    <div class="channel-detail">不用全接。先接客户最多的那个，跑顺了再加其他渠道。
+    状态说明：已接入 = 真实可用；模拟演示 = 先看流程，不会真发消息。</div>
+    <div class="channel-cards">
+      <div class="panel channel-card">
+        <div class="card-head"><h3>独立站客服组件</h3>${statusBadge(byKind.web)}</div>
+        <div class="channel-detail">适合有自己网站的商家。买家在网站右下角点「在线客服」就能提问。</div>
+        <ol>
+          <li>点下方按钮生成嵌入代码（已含你店铺的钥匙）</li>
+          <li>复制代码，贴到网站每个页面 &lt;/body&gt; 之前（Shopify/WordPress 在主题页脚代码里贴）</li>
+          <li>刷新你的网站，右下角出现「在线客服」按钮即接入成功</li>
+        </ol>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="generateEmbedCode(this)">生成嵌入代码</button>
+          <button class="btn btn-secondary" id="copyEmbedBtn" style="display:none"
+            onclick="copyEmbedCode(this)">复制嵌入代码</button>
+          ${selectBtn("web")}
+        </div>
+        <textarea class="embed-code" id="embedCode" rows="4" readonly style="display:none"
+          aria-label="独立站嵌入代码"></textarea>
+        <div class="card-note">代码里的钥匙只显示这一次，贴好后不要公开分享；泄露可在下方吊销重生成。</div>
+      </div>
+      <div class="panel channel-card">
+        <div class="card-head"><h3>客服邮箱</h3>${statusBadge(byKind.email)}</div>
+        <div class="channel-detail">适合主要靠邮件和客户沟通的商家。买家邮件自动进工作台队列。</div>
+        <ol>
+          <li>准备一个专用客服邮箱（如 support@你的域名）</li>
+          <li>在邮箱设置里开启 IMAP/SMTP，并生成应用专用密码</li>
+          <li>把邮箱服务器地址与应用密码交给服务方配置（或自部署时填环境变量）</li>
+          <li>给客服邮箱发一封测试邮件，工作台出现新会话即接入成功</li>
+        </ol>
+        <div class="action-row">${selectBtn("email")}</div>
+        <div class="card-note">当前为模拟演示：未配置真实邮箱时不会真收真发。</div>
+      </div>
+      <div class="panel channel-card">
+        <div class="card-head"><h3>Shopify 店铺</h3>${statusBadge(byKind.shopify)}</div>
+        <div class="channel-detail">适合 Shopify 独立站。接入后订单和产品自动同步，AI 能查单查物流。</div>
+        <ol>
+          <li>Shopify 后台 → 设置 → 应用 → 开发应用，创建一个自定义应用</li>
+          <li>授予读取产品、读取订单权限并安装</li>
+          <li>复制 Admin API 访问令牌，交给服务方配置</li>
+          <li>同步一次订单，工作台能查到订单即接入成功</li>
+        </ol>
+        <div class="action-row">${selectBtn("shopify")}
+          <button class="btn btn-secondary" onclick="syncShopify(this)">先模拟同步看看</button></div>
+        <div class="card-note">当前为模拟演示数据，未连接你的真实店铺。</div>
+      </div>
+      <div class="panel channel-card">
+        <div class="card-head"><h3>WhatsApp</h3>${statusBadge(byKind.whatsapp)}</div>
+        <div class="channel-detail">适合客户习惯用 WhatsApp 聊天的商家。需要官方企业号资质。</div>
+        <ol>
+          <li>准备一个专用手机号（不能与个人 WhatsApp 共用）</li>
+          <li>在 Meta 开发者平台创建应用并开通 WhatsApp，企业验证预计 1–2 周</li>
+          <li>把回调地址与令牌交给服务方完成对接</li>
+          <li>用手机给企业号发消息，工作台出现会话即接入成功</li>
+        </ol>
+        <div class="action-row">${selectBtn("whatsapp")}</div>
+        <div class="card-note">当前为模拟演示；真实接入需 Meta 企业验证，提前申请。</div>
+      </div>
+      <div class="panel channel-card">
+        <div class="card-head"><h3>亚马逊站内信</h3>${statusBadge(byKind.amazon)}</div>
+        <div class="channel-detail">适合亚马逊卖家。买家站内信进工作台，回复自动过合规检查。</div>
+        <ol>
+          <li>专业卖家账号在卖家中心申请 SP-API 开发者资质（审核预计 2–4 周，最慢，先申请）</li>
+          <li>创建应用并完成授权，把令牌交给服务方配置</li>
+          <li>同步站内信到工作台，确认合规拦截生效</li>
+        </ol>
+        <div class="action-row">${selectBtn("amazon")}</div>
+        <div class="card-note">当前为模拟演示；索评、站外导流等违规话术会被系统拦截。</div>
+      </div>
+      <div class="panel channel-card" id="testPanel">
+        <div class="card-head"><h3>模拟买家测试</h3></div>
+        <div class="channel-detail">点一个问题，假装买家发进来。消息会真实进入工作台队列，
+        你能看到 AI 拟回复和中文译文。</div>
+        <div class="test-presets">${presets}</div>
+        <div class="test-result" id="testResult" aria-live="polite"></div>
+      </div>
+      <div class="panel channel-card" id="shadowPanel">
+        <div class="card-head"><h3>影子模式</h3>
+          <span class="badge ${shadowDone ? "b-resolved" : "b-pending"}">
+            <span class="dot"></span>${shadowDone ? "已开启" : "未开启"}</span></div>
+        <div class="channel-detail">刚接入先开影子模式：AI 只拟草稿，客服确认后才发送。
+        跑一周看准确率，再在设置里按意图放开自动回复。退款、投诉永远转人工。</div>
+        <div class="action-row">
+          ${shadowDone ? "" : '<button class="btn btn-primary" onclick="enableShadow(this)">开启影子模式</button>'}
+          <button class="btn btn-secondary" onclick="showView('settings')">去设置自动回复</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  channelsBody.innerHTML = merchantCards + `
   <div class="settings-grid">
     <div>
       <div class="panel"><h3>渠道状态</h3>${rows}
