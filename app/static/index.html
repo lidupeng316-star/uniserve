@@ -209,6 +209,14 @@
   .msg.agent { background:var(--color-action); color:var(--color-on-action); margin-left:auto; border-top-right-radius:var(--space-1); }
   .msg.system { margin:var(--space-3) auto; background:transparent; color:var(--color-text-muted); font:var(--type-caption); text-align:center; }
   .msg .who { font:var(--type-caption); opacity:.75; margin-bottom:var(--space-1); }
+  .msg .zh-translation { margin-top:var(--space-2); padding-top:var(--space-2);
+    border-top:1px dashed var(--color-border); font:var(--type-small); }
+  .msg.agent .zh-translation { border-top-color:rgba(255,255,255,.4); }
+  .zh-translation .zh-label { font:var(--type-caption); opacity:.75; margin-right:var(--space-1); }
+  .draft-zh { margin-top:var(--space-2); padding-top:var(--space-2);
+    border-top:1px dashed var(--color-border); color:var(--color-text); }
+  .translate-toggle { display:inline-flex; align-items:center; gap:var(--space-1);
+    font:var(--type-small); color:var(--color-text-secondary); cursor:pointer; min-height:32px; }
   #composer {
     display:none; gap:var(--space-3); align-items:flex-end;
     background:var(--color-surface); border-top:1px solid var(--color-border);
@@ -542,7 +550,7 @@
   <input id="password" type="password" autocomplete="current-password" placeholder="本地演示密码见下方提示">
   <button class="btn btn-primary btn-lg" id="loginBtn" onclick="login()">登录工作台</button>
   <div class="error" id="loginError" role="alert"></div>
-  <div class="demo-hint">本地演示账号：admin@demo.uniserve / demo123456；只读演示：demo@demo.uniserve / demo123456（上线部署必须修改或禁用演示账号）</div>
+  <div class="demo-hint">只读演示账号：demo@demo.uniserve / demo123456</div>
 </section>
 
 <main id="appView">
@@ -643,6 +651,7 @@
           <span id="chatBadge"></span>
         </div>
         <div class="meta" id="chatMeta"></div>
+        <label class="translate-toggle"><input type="checkbox" id="showZhToggle" checked onchange="toggleZh(this.checked)"> 显示中文译文</label>
         <div id="summary"></div>
       </div>
       <div id="messages"><div class="detail-empty">从左侧队列选择一条会话查看详情</div></div>
@@ -985,6 +994,37 @@ document.addEventListener("keydown", e => {
   }
 });
 
+let showZh = localStorage.getItem("uniserve_show_zh") !== "0";
+const zhCache = new Map();
+function isChineseText(t) { return /[\u4e00-\u9fff]/.test(t || ""); }
+async function fetchZh(text) {
+  if (!text || isChineseText(text)) return null;
+  if (zhCache.has(text)) return zhCache.get(text);
+  try {
+    const r = await api("/api/translate", {method:"POST", body: JSON.stringify({text})});
+    zhCache.set(text, r);
+    return r;
+  } catch (e) { return null; }
+}
+function zhBlock(r) {
+  if (!r || !r.translation) return null;
+  const d = document.createElement("div");
+  d.className = "zh-translation";
+  const label = document.createElement("span");
+  label.className = "zh-label";
+  label.textContent = "译文" + ({llm:"（大模型）",machine:"（机器翻译）",local_rules:"（本地规则）",none:""}[r.provider] || "");
+  d.appendChild(label);
+  d.appendChild(document.createTextNode(r.translation));
+  d.style.display = showZh ? "" : "none";
+  return d;
+}
+function toggleZh(on) {
+  showZh = on;
+  localStorage.setItem("uniserve_show_zh", on ? "1" : "0");
+  document.querySelectorAll(".zh-translation,.draft-zh").forEach(el => {
+    el.style.display = on ? "" : "none";
+  });
+}
 async function openConversation(id) {
   currentConvId = id;
   const c = await api("/api/conversations/" + id);
@@ -994,6 +1034,8 @@ async function openConversation(id) {
   chatMeta.innerHTML = `${CHANNEL_ZH[c.channel_kind] || c.channel_kind}` +
     (c.order_no ? ` · 订单 <span class="mono">${c.order_no}</span>` : "");
   renderSummary(c.summary_zh);
+  const tgl = document.getElementById("showZhToggle");
+  if (tgl) tgl.checked = showZh;
   messages.innerHTML = "";
   for (const m of c.messages) {
     const div = document.createElement("div");
@@ -1003,6 +1045,12 @@ async function openConversation(id) {
     }
     div.appendChild(document.createTextNode(m.body));
     messages.appendChild(div);
+    if (m.sender !== "system") {
+      fetchZh(m.body).then(r => {
+        const b = zhBlock(r);
+        if (b) div.appendChild(b);
+      });
+    }
   }
   messages.scrollTop = messages.scrollHeight;
   composer.style.display = "flex";
@@ -1310,6 +1358,19 @@ async function aiDraft() {
         <button class="btn btn-ghost" onclick="discardDraft()">弃用草稿</button>
       </div>`;
     draftBox.querySelector(".draft-text").textContent = qa.answer;
+    fetchZh(qa.answer).then(r => {
+      if (!r || !r.translation) return;
+      const d = document.createElement("div");
+      d.className = "draft-zh zh-translation";
+      const label = document.createElement("span");
+      label.className = "zh-label";
+      label.textContent = "草稿译文" + ({llm:"（大模型）",machine:"（机器翻译）",local_rules:"（本地规则）",none:""}[r.provider] || "");
+      d.appendChild(label);
+      d.appendChild(document.createTextNode(r.translation));
+      d.style.display = showZh ? "" : "none";
+      const cites = draftBox.querySelector(".draft-cites");
+      draftBox.insertBefore(d, cites);
+    });
     draftBox.querySelector(".draft-cites").textContent =
       qa.citations.length ? "引用：" + citeText(qa.citations)
       : (qa.tool_calls && qa.tool_calls.length

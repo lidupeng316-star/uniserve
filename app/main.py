@@ -20,6 +20,7 @@ from .routers import (
     onboarding,
     qa,
     settings,
+    translate,
 )
 from .security import decode_token
 from .seed import seed_if_empty, seed_stage2_if_needed
@@ -56,6 +57,7 @@ app.include_router(settings.router)
 app.include_router(compliance.router)
 app.include_router(channels.router)
 app.include_router(onboarding.router)
+app.include_router(translate.router)
 
 
 @app.get("/api/health")
