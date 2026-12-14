@@ -56,7 +56,8 @@ def external_configured() -> bool:
 
 
 def decide_route(settings: dict, *, intent: str, confidence: float,
-                 language: str) -> dict:
+                 language: str, external_available: bool | None = None,
+                 cap_blocked_reason: str = "") -> dict:
     """按意图/置信度/语言决定路由。返回请求与实际生效的 provider/模型。"""
     if not settings.get("model_routing_enabled", True):
         requested_provider = (
@@ -94,7 +95,11 @@ def decide_route(settings: dict, *, intent: str, confidence: float,
         rule, reason = "default", "默认路由"
 
     fallback_reason = ""
-    if requested_provider == EXTERNAL_PROVIDER and not external_configured():
+    available = external_configured() if external_available is None else external_available
+    if requested_provider == EXTERNAL_PROVIDER and cap_blocked_reason:
+        effective_provider, effective_model = LOCAL_PROVIDER, LOCAL_MODEL
+        fallback_reason = cap_blocked_reason
+    elif requested_provider == EXTERNAL_PROVIDER and not available:
         effective_provider, effective_model = LOCAL_PROVIDER, LOCAL_MODEL
         fallback_reason = "未配置真实 API 密钥/地址，落本地抽取式"
     elif requested_provider == EXTERNAL_PROVIDER:
@@ -116,10 +121,19 @@ def decide_route(settings: dict, *, intent: str, confidence: float,
 
 def build_usage(*, route: dict, settings: dict, intent: str, language: str,
                 confidence: float, input_text: str, output_text: str,
-                duration_ms: float, context_text: str = "") -> dict:
+                duration_ms: float, context_text: str = "",
+                actual_usage: dict | None = None) -> dict:
     """组装一次调用的用量记录（写入审计 payload.usage）。"""
     input_tokens = estimate_tokens(input_text) + estimate_tokens(context_text)
     output_tokens = estimate_tokens(output_text)
+    actual_in = actual_out = None
+    if actual_usage:
+        actual_in = actual_usage.get("prompt_tokens")
+        actual_out = actual_usage.get("completion_tokens")
+        if actual_in is not None:
+            input_tokens = int(actual_in)
+        if actual_out is not None:
+            output_tokens = int(actual_out)
     provider = route["provider"]
     if provider in (LOCAL_PROVIDER, RULES_PROVIDER):
         cost, note = 0.0, "本地运行，成本为 0"
@@ -143,6 +157,8 @@ def build_usage(*, route: dict, settings: dict, intent: str, language: str,
         "cost_currency": "USD",
         "cost_note": note,
         "token_estimate_method": "cjk_chars*0.6 + latin_words*1.3",
+        "actual_input_tokens": actual_in,
+        "actual_output_tokens": actual_out,
     }
 
 

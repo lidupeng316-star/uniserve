@@ -20,6 +20,7 @@ from ..schemas import (
     ShopifySyncIn,
     SimulateInboundIn,
 )
+from ..services import channel_config
 from ..services import channels as svc
 
 router = APIRouter(prefix="/api/channels", tags=["channels"])
@@ -36,6 +37,37 @@ def channel_statuses(user: User = Depends(current_user),
     return {"channels": svc.channel_statuses(db, user.tenant_id),
             "public_demo_enabled": svc.public_demo_effective(db),
             "simulation_enabled": svc.simulation_enabled()}
+
+
+# ---- 商家自助渠道凭据（邮箱/Shopify/WhatsApp/亚马逊，加密存储） ----
+
+@router.get("/{kind}/config")
+def get_channel_config(kind: str, user: User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    if kind not in channel_config.FIELD_SPECS:
+        raise HTTPException(status_code=404, detail="该渠道无自助配置表单")
+    return channel_config.public_view(
+        db, user.tenant_id, kind, can_edit=user.role == "admin")
+
+
+@router.put("/{kind}/config")
+def save_channel_config(kind: str, patch: dict,
+                        user: User = Depends(current_user),
+                        db: Session = Depends(get_db)):
+    return channel_config.save_config(db, user, kind, patch)
+
+
+@router.delete("/{kind}/config")
+def delete_channel_config(kind: str, user: User = Depends(current_user),
+                          db: Session = Depends(get_db)):
+    return channel_config.delete_config(db, user, kind)
+
+
+@router.post("/{kind}/config/test")
+def test_channel_config(kind: str, patch: dict,
+                        user: User = Depends(current_user),
+                        db: Session = Depends(get_db)):
+    return channel_config.test_connection(db, user, kind, patch)
 
 
 # ---- 网页组件 API Key ----
@@ -92,18 +124,23 @@ def amazon_simulate_inbound(body: SimulateInboundIn,
 def email_fetch(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """IMAP 拉取未读邮件入站。未配置明确 409，不假装拉取。"""
     _require_admin(user)
-    _, missing = svc.env_configured("email")
-    if missing:
+    cfg = channel_config.effective_config(db, user.tenant_id, "email")
+    if not cfg:
         raise HTTPException(
             status_code=409,
-            detail=f"邮件未配置（缺 {', '.join(missing)}），请先配置环境变量，"
-                   "或用模拟入站验证流程")
+            detail="客服邮箱还没接入：在接入中心填邮箱与应用专用密码，"
+                   "测试通过后即可拉取；也可以先模拟入站看流程")
+    try:
+        mails = svc.fetch_email_inbound(cfg)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502, detail=f"邮箱拉取失败：{exc}") from exc
     results = []
-    for mail in svc.fetch_email_inbound():
+    for mail in mails:
         results.append(svc.ingest_inbound(
             db, user.tenant_id, "email", customer_name=mail["from"] or "买家",
-            body=mail["body"], subject=mail["subject"], actor=user.email,
-            simulated=False))
+            email=mail.get("email", ""), body=mail["body"],
+            subject=mail["subject"], actor=user.email, simulated=False))
     return {"fetched": len(results), "conversations": results}
 
 
@@ -121,9 +158,10 @@ def shopify_sync(body: ShopifySyncIn, user: User = Depends(current_user),
 # ---- 亚马逊 SP-API 预留 ----
 
 @router.post("/amazon/sync")
-def amazon_sync(user: User = Depends(current_user)):
+def amazon_sync(user: User = Depends(current_user),
+                db: Session = Depends(get_db)):
     _require_admin(user)
-    return svc.amazon_sync_reserved()
+    return svc.amazon_sync(db, user.tenant_id, user.email)
 
 
 # ---- WhatsApp webhook ----
@@ -133,9 +171,10 @@ def whatsapp_webhook_verify(
     hub_mode: str = Query(default="", alias="hub.mode"),
     hub_verify_token: str = Query(default="", alias="hub.verify_token"),
     hub_challenge: str = Query(default="", alias="hub.challenge"),
+    db: Session = Depends(get_db),
 ):
-    """Meta 订阅校验：verify token 一致时原样回 challenge。"""
-    if not svc.verify_whatsapp_token(hub_mode, hub_verify_token):
+    """Meta 订阅校验：verify token 与商家自助配置一致时原样回 challenge。"""
+    if not svc.verify_whatsapp_token(db, hub_mode, hub_verify_token):
         raise HTTPException(
             status_code=403,
             detail="WhatsApp webhook 校验失败（verify token 未配置或不一致）")
@@ -151,7 +190,7 @@ async def whatsapp_webhook(request: Request, db: Session = Depends(get_db)):
     """
     raw = await request.body()
     signature = request.headers.get("x-hub-signature-256", "")
-    if not svc.verify_whatsapp_signature(raw, signature):
+    if not svc.verify_whatsapp_signature(db, raw, signature):
         raise HTTPException(status_code=403, detail="WhatsApp webhook 签名校验失败")
     import json as _json
 
@@ -159,8 +198,17 @@ async def whatsapp_webhook(request: Request, db: Session = Depends(get_db)):
         payload = _json.loads(raw.decode() or "{}")
     except (ValueError, UnicodeDecodeError) as e:
         raise HTTPException(status_code=422, detail="webhook payload 不是合法 JSON") from e
-    tenant_id = int(svc._env("UNISERVE_WHATSAPP_TENANT_ID")
-                    or config.WIDGET_TENANT_ID)
+    # 按 payload 里的 phone_number_id 映射到商家租户
+    phone_id = ""
+    for entry in payload.get("entry") or []:
+        for change in entry.get("changes") or []:
+            phone_id = ((change.get("value") or {}).get("metadata") or {}).get(
+                "phone_number_id", "") or phone_id
+    tenant_id = config.WIDGET_TENANT_ID
+    for tid, cfg in svc._whatsapp_configs(db):
+        if phone_id and cfg.get("phone_number_id") == phone_id:
+            tenant_id = tid
+            break
     results = []
     for msg in svc.parse_whatsapp_payload(payload):
         r = svc.ingest_inbound(

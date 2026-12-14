@@ -58,19 +58,20 @@ def test_channel_statuses_honest(client, monkeypatch):
     data = client.get("/api/channels", headers=headers).json()
     by_kind = {c["kind"]: c for c in data["channels"]}
     assert set(by_kind) == {"web", "email", "shopify", "whatsapp", "amazon"}
-    # 未配置真实渠道：模拟，不冒充已连接；缺失变量名列明
+    # 未填凭据：未接入，不冒充已连接；自助表单字段齐全
     for kind in ("email", "shopify", "whatsapp", "amazon"):
-        assert by_kind[kind]["status"] == "simulation", by_kind[kind]
-        assert by_kind[kind]["missing_env"] == by_kind[kind]["env_vars"]
-    assert by_kind["web"]["status"] in ("simulation", "connected")
+        assert by_kind[kind]["status"] == "not_configured", by_kind[kind]
+        assert by_kind[kind]["status_label"] == "未接入"
+        assert by_kind[kind]["config"]["fields"]
+    assert by_kind["web"]["status"] in ("configured", "connected")
     assert client.get("/api/channels").status_code == 401
-    # 环境变量齐全也只标「已配置（未验证）」，不标已连接、不回显值
+    # 环境变量兜底齐全也只标「待验证」，不标已接入、不回显值
     for name in channels_svc.CHANNEL_SPECS["whatsapp"]["env_vars"]:
         monkeypatch.setenv(name, "secret-value-should-not-leak")
     data = client.get("/api/channels", headers=headers).json()
     wa = {c["kind"]: c for c in data["channels"]}["whatsapp"]
     assert wa["status"] == "configured"
-    assert "未验证" in wa["status_label"]
+    assert wa["status_label"] == "待验证"
     assert "secret-value-should-not-leak" not in json.dumps(data)
 
 

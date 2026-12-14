@@ -20,7 +20,7 @@ import time
 from sqlalchemy.orm import Session
 
 from .. import config
-from . import compliance, knowledge, llm, routing, safety
+from . import ai_config, compliance, knowledge, llm, routing, safety
 from .intents import classify_intent
 from .settings import get_settings
 from .textutil import detect_language, tokenize
@@ -108,6 +108,16 @@ def answer_question(
     question = (question or "").strip()
     language = detect_language(question)
     settings = get_settings(db, tenant_id)
+    # 商家自助 AI 配置（设置中心填 Key）优先，环境变量兜底；超月度上限回退本地
+    ai_cfg = ai_config.effective_config(db, tenant_id)
+    cap_blocked, cap_reason = ai_config.cap_blocked(db, tenant_id)
+    actual_usage: dict = {}
+
+    def route_for(intent_: str, confidence_: float) -> dict:
+        return routing.decide_route(
+            settings, intent=intent_, confidence=confidence_, language=language,
+            external_available=bool(ai_cfg),
+            cap_blocked_reason=cap_reason if cap_blocked else "")
     intent, _intent_conf = classify_intent(question)
     if intent_hint:
         intent = intent_hint
@@ -122,6 +132,7 @@ def answer_question(
             confidence=confidence, input_text=question, output_text=answer,
             duration_ms=(time.perf_counter() - started) * 1000,
             context_text=context_text,
+            actual_usage=actual_usage or None,
         )
         # 实际生成 provider 与路由生效 provider 不一致时（如外部失败降级）
         # 以实际为准，路由决策保留在 usage 里可追溯。
@@ -166,8 +177,7 @@ def answer_question(
         intent = "refund"
         security_block = "买家要求承诺退款结果，AI 不得承诺，已转人工"
     if security_block:
-        route = routing.decide_route(
-            settings, intent=intent, confidence=0.95, language=language)
+        route = route_for(intent, 0.95)
         return finish(
             _HANDOFF.get(language, _HANDOFF["en"]),
             confidence=0.95, needs_human=True, reason=security_block,
@@ -191,8 +201,7 @@ def answer_question(
         }
         for i, h in enumerate(hits[:5])
     ]
-    route = routing.decide_route(
-        settings, intent=intent, confidence=confidence, language=language)
+    route = route_for(intent, confidence)
     context_text = "\n".join(h["content"] for h in hits[:5])
 
     # 覆盖率过低 = 问题关键属性不在知识里（如问不存在的颜色），即使产品命中也拒答
@@ -208,7 +217,8 @@ def answer_question(
             context_text=context_text,
         )
 
-    answer, provider = llm.generate_answer(question, hits, language, route=route)
+    answer, provider, actual_usage = llm.generate_answer(
+        question, hits, language, route=route, cfg=ai_cfg)
     if not answer.strip():
         # 检索片段全是指令式内容被净化：无可靠依据，拒答转人工
         return finish(

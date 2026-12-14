@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from .knowledge_seed import seed_knowledge_if_empty
 from .models import Tenant, User
 from .routers import (
     agent,
+    ai_settings,
     analytics,
     auth,
     channels,
@@ -31,6 +33,55 @@ from .seed_stage5 import seed_stage5_if_needed
 STATIC_DIR = Path(__file__).parent / "static"
 
 
+async def _email_poll_loop():
+    """客服邮箱定时轮询：按商家设置 email_poll_minutes 拉未读邮件进队列。
+
+    只处理已自助配置邮箱的租户；单租户失败不影响其他租户，不刷屏日志。
+    """
+    import time as _time
+
+    from sqlalchemy import select as _select
+
+    from .models import ChannelCredential
+    from .services import channel_config, channels as channels_svc
+    from .services.settings import get_settings
+
+    last_poll: dict[int, float] = {}
+    while True:
+        await asyncio.sleep(60)
+        try:
+            with SessionLocal() as db:
+                rows = db.scalars(_select(ChannelCredential).where(
+                    ChannelCredential.kind == "email",
+                    ChannelCredential.enabled.is_(True))).all()
+                for row in rows:
+                    interval = int(get_settings(db, row.tenant_id).get(
+                        "email_poll_minutes") or 5) * 60
+                    if _time.monotonic() - last_poll.get(row.tenant_id, 0) < interval:
+                        continue
+                    last_poll[row.tenant_id] = _time.monotonic()
+                    cfg = channel_config.effective_config(
+                        db, row.tenant_id, "email")
+                    if not cfg:
+                        continue
+                    try:
+                        mails = await asyncio.to_thread(
+                            channels_svc.fetch_email_inbound, cfg)
+                    except Exception:
+                        continue
+                    for mail in mails:
+                        channels_svc.ingest_inbound(
+                            db, row.tenant_id, "email",
+                            customer_name=mail["from"] or "买家",
+                            email=mail.get("email", ""), body=mail["body"],
+                            subject=mail["subject"], actor="email_poll",
+                            simulated=False)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            continue
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(engine)
@@ -42,7 +93,11 @@ async def lifespan(_app: FastAPI):
         seed_stage3_if_needed(db)
         seed_stage4_if_needed(db)
         seed_stage5_if_needed(db)
-    yield
+    poll_task = asyncio.create_task(_email_poll_loop())
+    try:
+        yield
+    finally:
+        poll_task.cancel()
 
 
 app = FastAPI(title="UniServe 跨境电商智能客服", lifespan=lifespan)
@@ -54,6 +109,7 @@ app.include_router(qa.router)
 app.include_router(agent.router)
 app.include_router(analytics.router)
 app.include_router(settings.router)
+app.include_router(ai_settings.router)
 app.include_router(compliance.router)
 app.include_router(channels.router)
 app.include_router(onboarding.router)

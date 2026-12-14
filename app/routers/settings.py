@@ -11,6 +11,7 @@ from ..deps import current_user
 from ..models import User
 from ..services import audit
 from ..services import settings as settings_svc
+from ..services import ai_config as ai_config_svc
 from ..services import routing as routing_svc
 from ..services.compliance import RULES as COMPLIANCE_RULES
 from ..services.intents import INTENT_ZH
@@ -29,7 +30,7 @@ def get_settings(user: User = Depends(current_user), db: Session = Depends(get_d
         # 阶段 4：路由/合规 UI 元数据。只回「是否已配置外部密钥」，
         # 绝不回显密钥本身；未配置时外部路由落本地（审计标注）。
         "model_provider_options": routing_svc.PROVIDER_OPTIONS,
-        "external_llm_configured": routing_svc.external_configured(),
+        "external_llm_configured": ai_config_svc.effective_config(db, user.tenant_id) is not None,
         "compliance_rules": [
             {"rule": rule, "label": label, "toggle": toggle, "reason": reason}
             for rule, (label, toggle, reason) in COMPLIANCE_RULES.items()

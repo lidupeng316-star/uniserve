@@ -108,8 +108,9 @@ def extractive_answer(question: str, hits: list[dict], language: str) -> str:
 
 
 def _openai_compatible_answer(
-    question: str, hits: list[dict], language: str, model: str = ""
-) -> str:
+    question: str, hits: list[dict], language: str, model: str = "",
+    cfg: dict | None = None,
+) -> tuple[str, dict]:
     """OpenAI 兼容接口调用（仅当环境变量完整配置时走这里）。"""
     from .safety import sanitize_untrusted_text
 
@@ -121,8 +122,10 @@ def _openai_compatible_answer(
         for i, h in enumerate(hits, start=1)
     )
     lang_name = {"en": "English", "zh": "Chinese", "es": "Spanish"}.get(language, "English")
+    base_url = (cfg or {}).get("base_url") or config.LLM_BASE_URL
+    api_key = (cfg or {}).get("api_key") or config.LLM_API_KEY
     payload = {
-        "model": model or config.LLM_MODEL,
+        "model": model or (cfg or {}).get("model") or config.LLM_MODEL,
         "messages": [
             {
                 "role": "system",
@@ -140,23 +143,24 @@ def _openai_compatible_answer(
         "temperature": 0.2,
     }
     req = urllib.request.Request(
-        config.LLM_BASE_URL.rstrip("/") + "/chat/completions",
+        base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
         headers={
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {config.LLM_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
         },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=config.LLM_TIMEOUT_SECONDS) as resp:
         data = json.loads(resp.read().decode())
-    return data["choices"][0]["message"]["content"].strip()
+    return (data["choices"][0]["message"]["content"].strip(),
+            data.get("usage") or {})
 
 
 def generate_answer(
     question: str, hits: list[dict], language: str,
-    route: dict | None = None,
-) -> tuple[str, str]:
+    route: dict | None = None, cfg: dict | None = None,
+) -> tuple[str, str, dict]:
     """返回 (回复文本, provider 名)。外部模型失败时降级本地抽取并如实标注。
 
     route 为阶段 4 路由决策：provider=openai_compatible 且环境变量配齐
@@ -165,17 +169,21 @@ def generate_answer(
     """
     want_external = (
         route.get("provider") == "openai_compatible" if route
-        else config.LLM_PROVIDER == "openai_compatible"
+        else config.LLM_PROVIDER == "openai_compatible" or bool(cfg)
     )
-    if want_external and config.LLM_BASE_URL and config.LLM_API_KEY:
-        model = (route or {}).get("model") or config.LLM_MODEL
+    base_url = (cfg or {}).get("base_url") or config.LLM_BASE_URL
+    api_key = (cfg or {}).get("api_key") or config.LLM_API_KEY
+    if want_external and base_url and api_key:
+        model = (route or {}).get("model") or (cfg or {}).get("model") or config.LLM_MODEL
+        # 路由模型是本地占位名时用商家配置的真实模型
+        if model in ("", "local-extractive-v1") and cfg:
+            model = cfg.get("model", "")
         if model:
             try:
-                return (
-                    _openai_compatible_answer(question, hits, language, model),
-                    "openai_compatible",
-                )
+                text, usage = _openai_compatible_answer(
+                    question, hits, language, model, cfg=cfg)
+                return text, "openai_compatible", usage
             except Exception:
                 return (extractive_answer(question, hits, language),
-                        "local_extractive_fallback")
-    return extractive_answer(question, hits, language), "local_extractive"
+                        "local_extractive_fallback", {})
+    return extractive_answer(question, hits, language), "local_extractive", {}

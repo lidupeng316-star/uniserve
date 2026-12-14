@@ -4,3 +4,4 @@ sqlalchemy>=2.0
 pytest>=8.0
 httpx>=0.27
 tzdata>=2024.1; sys_platform == "win32"
+cryptography>=42.0  # 商家 AI Key 加密存储（Fernet）

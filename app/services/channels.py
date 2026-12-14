@@ -255,6 +255,8 @@ def widget_guard(db: Session, presented_key: str | None,
 # ---------------------------------------------------------------- 状态
 
 def channel_statuses(db: Session, tenant_id: int) -> list[dict]:
+    from . import channel_config
+
     out = []
     for kind in CHANNEL_KINDS:
         spec = CHANNEL_SPECS[kind]
@@ -263,34 +265,30 @@ def channel_statuses(db: Session, tenant_id: int) -> list[dict]:
             active_keys = db.scalar(select(func.count(ApiKey.id)).where(
                 ApiKey.tenant_id == tenant_id, ApiKey.is_active.is_(True))) or 0
             if active_keys:
-                status, label = "connected", "已就绪"
+                status, label = "connected", "已接入"
                 detail = f"{active_keys} 个活跃 API Key，组件可凭 Key 接入"
             elif public_demo_effective(db) and tenant_id == config.WIDGET_TENANT_ID:
-                status, label = "simulation", "公开演示"
-                detail = "尚无店铺 API Key；公开演示开启时可用演示 Key（仅演示租户）"
+                status, label = "configured", "可接入"
+                detail = "生成嵌入代码贴到你的网站即可接入"
             else:
-                status, label = "not_configured", "未配置"
-                detail = "尚无店铺 API Key，生成后组件才能接入"
+                status, label = "not_configured", "未接入"
+                detail = "生成嵌入代码贴到你的网站即可接入"
             extra = {"active_api_keys": active_keys}
-        elif not missing:
-            # 环境变量齐全也只标「已配置（未验证）」：没有真实连接验证不冒充已连接
-            status, label = "configured", "已配置（未验证）"
-            detail = "环境变量已配置，尚未做真实连接验证，不标注为已连接"
-            extra = {}
-        elif simulation_enabled():
-            status, label = "simulation", "模拟"
-            detail = "真实渠道未配置，当前为本地模拟（不真发/不真拉）"
-            extra = {}
-        else:
-            status, label = "not_configured", "未配置"
-            detail = "真实渠道未配置且模拟已关闭"
-            extra = {}
+            out.append({
+                "kind": kind, "label": spec["label"], "status": status,
+                "status_label": label, "detail": detail, "note": spec["note"],
+                "simulation_enabled": simulation_enabled(), **extra,
+            })
+            continue
+        st = channel_config.status_of(db, tenant_id, kind)
         out.append({
-            "kind": kind, "label": spec["label"], "status": status,
-            "status_label": label, "detail": detail, "note": spec["note"],
-            "env_vars": spec["env_vars"], "configured_env": configured,
-            "missing_env": missing, "simulation_enabled": simulation_enabled(),
-            "docs": f"docs/channels.md#{spec['docs_anchor']}", **extra,
+            "kind": kind, "label": spec["label"], "status": st["status"],
+            "status_label": st["status_label"], "detail": st["detail"],
+            "note": spec["note"], "source": st["source"],
+            "last_test_ok": st["last_test_ok"],
+            "last_test_message": st["last_test_message"],
+            "config": channel_config.public_view(db, tenant_id, kind, can_edit=True),
+            "simulation_enabled": simulation_enabled(),
         })
     return out
 
@@ -394,30 +392,30 @@ def _deliver(db: Session, tenant_id: int, kind: str,
     """渠道投递。默认模拟（只记日志）；真实发送需配置齐全 + 显式开关。"""
     if kind == "web":
         return "delivered_local", "已落库，买家在网页组件会话中可见"
-    _, missing = env_configured(kind)
-    if missing:
+    from . import channel_config
+
+    cfg = channel_config.effective_config(db, tenant_id, kind)
+    if not cfg:
         if simulation_enabled():
-            return "simulated", f"{CHANNEL_SPECS[kind]['label']}未配置真实渠道，本次为模拟发送（未真发）"
-        return "not_configured", f"{CHANNEL_SPECS[kind]['label']}未配置，未发送"
-    # 配置齐全：仍需显式开启真实发送开关，防止误发真实买家
-    send_flag = {
-        "email": "UNISERVE_EMAIL_SEND_ENABLED",
-        "whatsapp": "UNISERVE_WHATSAPP_SEND_ENABLED",
-        "amazon": "UNISERVE_AMAZON_SEND_ENABLED",
-        "shopify": "UNISERVE_SHOPIFY_SEND_ENABLED",
-    }.get(kind, "")
-    if _env(send_flag) != "1":
-        return "simulated", (f"{CHANNEL_SPECS[kind]['label']}已配置但真实发送开关 "
-                              f"{send_flag} 未开启，本次未真发")
-    if kind == "email":
-        return _send_email_smtp(conversation, body)
-    if kind == "whatsapp":
-        return _send_whatsapp_graph(conversation, body)
-    return "not_sent_reserved", f"{CHANNEL_SPECS[kind]['label']}真实发送接口预留，未发送"
+            return "simulated", f"{CHANNEL_SPECS[kind]['label']}未接入，本次为模拟发送（未真发）。在接入中心填你自己的凭据即可真实发送。"
+        return "not_configured", f"{CHANNEL_SPECS[kind]['label']}未接入，未发送"
+    try:
+        if kind == "email":
+            return _send_email_smtp(conversation, body, cfg)
+        if kind == "whatsapp":
+            return _send_whatsapp_graph(conversation, body, cfg)
+        if kind == "amazon":
+            return "not_sent_reserved", (
+                "亚马逊站内信发送受 SP-API Messaging 权限限制，"
+                "当前未真发；请在卖家中心回复，或确认应用已获 Messaging 角色后联系开通。")
+        return "not_sent_reserved", f"{CHANNEL_SPECS[kind]['label']}无直接发送通道，未发送"
+    except Exception as exc:
+        return "send_failed", f"{CHANNEL_SPECS[kind]['label']}发送失败：{exc}"
 
 
-def _send_email_smtp(conversation: Conversation, body: str) -> tuple[str, str]:
-    """SMTP 真实发送（仅配置齐全 + UNISERVE_EMAIL_SEND_ENABLED=1 时调用）。"""
+def _send_email_smtp(conversation: Conversation, body: str,
+                     cfg: dict) -> tuple[str, str]:
+    """SMTP 真实发送（商家自助配置或环境变量兜底）。"""
     import smtplib
     from email.message import EmailMessage
 
@@ -425,28 +423,34 @@ def _send_email_smtp(conversation: Conversation, body: str) -> tuple[str, str]:
     if not to_addr:
         return "not_sent_reserved", "会话无买家邮箱，未发送"
     msg = EmailMessage()
-    msg["From"] = _env("UNISERVE_EMAIL_FROM")
+    msg["From"] = cfg.get("email_address") or _env("UNISERVE_EMAIL_FROM")
     msg["To"] = to_addr
     msg["Subject"] = f"Re: {conversation.subject or 'Your inquiry'}"
     msg.set_content(body)
-    host = _env("UNISERVE_EMAIL_SMTP_HOST")
-    port = int(_env("UNISERVE_EMAIL_SMTP_PORT") or "587")
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
-        smtp.starttls()
-        smtp.login(_env("UNISERVE_EMAIL_SMTP_USER"),
-                   _env("UNISERVE_EMAIL_SMTP_PASSWORD"))
-        smtp.send_message(msg)
+    host = cfg["smtp_host"]
+    port = int(cfg.get("smtp_port") or 465)
+    user = cfg.get("username") or cfg.get("email_address", "")
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=20) as smtp:
+            smtp.login(user, cfg["password"])
+            smtp.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as smtp:
+            smtp.starttls()
+            smtp.login(user, cfg["password"])
+            smtp.send_message(msg)
     return "sent", "已通过 SMTP 发送"
 
 
-def _send_whatsapp_graph(conversation: Conversation, body: str) -> tuple[str, str]:
-    """WhatsApp Cloud API 真实发送（仅配置齐全 + 开关开启时调用）。"""
+def _send_whatsapp_graph(conversation: Conversation, body: str,
+                         cfg: dict) -> tuple[str, str]:
+    """WhatsApp Cloud API 真实发送（商家自助配置或环境变量兜底）。"""
     import urllib.request
 
     to_phone = conversation.customer.phone if conversation.customer else ""
     if not to_phone:
         return "not_sent_reserved", "会话无买家手机号，未发送"
-    phone_id = _env("UNISERVE_WHATSAPP_PHONE_NUMBER_ID")
+    phone_id = cfg["phone_number_id"]
     payload = json.dumps({
         "messaging_product": "whatsapp", "to": to_phone.lstrip("+"),
         "type": "text", "text": {"body": body},
@@ -454,7 +458,7 @@ def _send_whatsapp_graph(conversation: Conversation, body: str) -> tuple[str, st
     req = urllib.request.Request(
         f"https://graph.facebook.com/v21.0/{phone_id}/messages",
         data=payload, method="POST",
-        headers={"Authorization": f"Bearer {_env('UNISERVE_WHATSAPP_ACCESS_TOKEN')}",
+        headers={"Authorization": f"Bearer {cfg['access_token']}",
                  "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 官方域名
         resp.read()
@@ -593,14 +597,21 @@ def sync_shopify(db: Session, tenant_id: int, actor: str,
                  mode: str = "auto") -> dict:
     """Shopify 订单/产品同步。未配置或 mode=simulation 时模拟同步（幂等 upsert，
     来源标注 shopify_simulation）；配置齐全且 mode=real 时走 Admin API 预留实现。"""
-    _, missing = env_configured("shopify")
-    if mode == "real" and missing:
+    from . import channel_config
+
+    cfg = channel_config.effective_config(db, tenant_id, "shopify")
+    if mode == "real" and not cfg:
         raise HTTPException(
             status_code=409,
-            detail=f"Shopify 未配置（缺 {', '.join(missing)}），不能真实同步；"
-                   "可用模拟同步验证流程")
-    if mode != "simulation" and not missing:
-        products, orders = _fetch_shopify_real()
+            detail="Shopify 还没接入：在接入中心填店铺域名和 Admin API 令牌，"
+                   "测试通过后即可真实同步；也可以先模拟同步看流程")
+    if mode != "simulation" and cfg:
+        try:
+            products, orders = _fetch_shopify_real(cfg)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Shopify 真实同步失败：{exc}。请检查令牌权限与店铺域名。")
         source = "shopify"
     else:
         require_simulation()
@@ -646,31 +657,42 @@ def sync_shopify(db: Session, tenant_id: int, actor: str,
                        if source == "shopify_simulation" else "真实同步完成")}
 
 
-def _fetch_shopify_real() -> tuple[list[dict], list[dict]]:
-    """Shopify Admin API 拉取（预留实现，配置齐全时才调用）。"""
+def _fetch_shopify_real(cfg: dict) -> tuple[list[dict], list[dict]]:
+    """Shopify Admin API 拉取（商家配置，游标分页，失败抛错如实报错）。"""
     import urllib.request
 
-    domain = _env("UNISERVE_SHOPIFY_SHOP_DOMAIN")
-    token = _env("UNISERVE_SHOPIFY_ACCESS_TOKEN")
+    domain = cfg["shop_domain"].replace("https://", "").strip("/")
+    token = cfg["access_token"]
 
-    def get(path: str) -> dict:
-        req = urllib.request.Request(
-            f"https://{domain}/admin/api/2024-10/{path}",
-            headers={"X-Shopify-Access-Token": token})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read().decode())
+    def get_all(path: str, key: str) -> list[dict]:
+        items: list[dict] = []
+        url = f"https://{domain}/admin/api/2024-10/{path}"
+        while url:
+            req = urllib.request.Request(
+                url, headers={"X-Shopify-Access-Token": token})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode())
+                link = resp.headers.get("Link", "")
+            items.extend(data.get(key, []))
+            url = ""
+            for part in link.split(","):
+                if 'rel="next"' in part:
+                    url = part.split(";")[0].strip().strip("<>")
+            if len(items) >= 1000:
+                break
+        return items
 
     products = []
-    for p in get("products.json?limit=50").get("products", []):
-        variant = (p.get("variants") or [{}])[0]
+    for prod in get_all("products.json?limit=250", "products"):
+        variant = (prod.get("variants") or [{}])[0]
         products.append({
-            "sku": variant.get("sku") or f"SHOPIFY-{p['id']}",
-            "name": p.get("title", ""), "name_en": p.get("title", ""),
+            "sku": variant.get("sku") or f"SHOPIFY-{prod['id']}",
+            "name": prod.get("title", ""), "name_en": prod.get("title", ""),
             "price_usd": float(variant.get("price") or 0),
             "stock": int(variant.get("inventory_quantity") or 0),
-            "external_id": str(p["id"])})
+            "external_id": str(prod["id"])})
     orders = []
-    for o in get("orders.json?limit=50&status=any").get("orders", []):
+    for o in get_all("orders.json?limit=250&status=any", "orders"):
         orders.append({
             "order_no": str(o.get("name") or o["id"]),
             "status": "shipped" if o.get("fulfillment_status") else "paid",
@@ -683,21 +705,55 @@ def _fetch_shopify_real() -> tuple[list[dict], list[dict]]:
 
 # ---------------------------------------------------------------- WhatsApp
 
-def verify_whatsapp_token(mode: str, token: str) -> bool:
-    """webhook 订阅校验：hub.mode=subscribe 且 verify token 与环境变量一致。"""
-    expected = _env("UNISERVE_WHATSAPP_VERIFY_TOKEN")
-    return bool(expected) and mode == "subscribe" and hmac.compare_digest(
-        token or "", expected)
+def _whatsapp_configs(db: Session) -> list[tuple[int, dict]]:
+    """全部租户的 WhatsApp 生效配置（webhook 按 phone_number_id 映射租户）。"""
+    from ..models import ChannelCredential
+    from . import channel_config
+
+    out = []
+    rows = db.scalars(select(ChannelCredential).where(
+        ChannelCredential.kind == "whatsapp")).all()
+    for row in rows:
+        cfg = channel_config.effective_config(db, row.tenant_id, "whatsapp")
+        if cfg:
+            out.append((row.tenant_id, cfg))
+    if not out and _env("UNISERVE_WHATSAPP_VERIFY_TOKEN"):
+        out.append((config.WIDGET_TENANT_ID, {
+            "verify_token": _env("UNISERVE_WHATSAPP_VERIFY_TOKEN"),
+            "app_secret": _env("UNISERVE_WHATSAPP_APP_SECRET"),
+            "phone_number_id": _env("UNISERVE_WHATSAPP_PHONE_NUMBER_ID"),
+            "access_token": _env("UNISERVE_WHATSAPP_ACCESS_TOKEN"),
+        }))
+    return out
 
 
-def verify_whatsapp_signature(raw_body: bytes, signature_header: str) -> bool:
-    """X-Hub-Signature-256 校验：sha256=HMAC_SHA256(app_secret, raw_body)。"""
-    secret = _env("UNISERVE_WHATSAPP_APP_SECRET")
-    if not secret or not signature_header:
+def verify_whatsapp_token(db: Session, mode: str, token: str) -> bool:
+    """webhook 订阅校验：与任一商家自助配置的 Verify Token 一致。"""
+    if mode != "subscribe" or not token:
         return False
-    expected = "sha256=" + hmac.new(
-        secret.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(signature_header.strip(), expected)
+    return any(cfg.get("verify_token")
+               and hmac.compare_digest(token, cfg["verify_token"])
+               for _tid, cfg in _whatsapp_configs(db))
+
+
+def verify_whatsapp_signature(db: Session, raw_body: bytes,
+                              signature_header: str) -> bool:
+    """X-Hub-Signature-256 校验（商家填了 App Secret 时强制验签）。
+
+    任一配置了 App Secret 的商家验签通过即放行；都没填时退化为
+    Verify Token 订阅校验已通过的前提下放行（卡片已提示建议填写）。
+    """
+    secrets = [cfg["app_secret"] for _tid, cfg in _whatsapp_configs(db)
+               if cfg.get("app_secret")]
+    if not secrets:
+        return True
+    if not signature_header:
+        return False
+    return any(hmac.compare_digest(
+        signature_header.strip(),
+        "sha256=" + hmac.new(secret.encode(), raw_body,
+                             hashlib.sha256).hexdigest())
+        for secret in secrets)
 
 
 def parse_whatsapp_payload(payload: dict) -> list[dict]:
@@ -727,18 +783,17 @@ def parse_whatsapp_payload(payload: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- 邮件 / 亚马逊预留
 
-def fetch_email_inbound() -> list[dict]:
-    """IMAP 拉取未读邮件（预留实现；未配置时由路由层 409，不假装拉取）。"""
+def fetch_email_inbound(cfg: dict) -> list[dict]:
+    """IMAP 拉取未读邮件（商家自助配置；未配置时路由层 409，不假装拉取）。"""
     import email as email_lib
     import imaplib
     from email.header import decode_header
 
-    host = _env("UNISERVE_EMAIL_IMAP_HOST")
-    port = int(_env("UNISERVE_EMAIL_IMAP_PORT") or "993")
+    host = cfg["imap_host"]
+    port = int(cfg.get("imap_port") or 993)
     out: list[dict] = []
     with imaplib.IMAP4_SSL(host, port, timeout=20) as imap:
-        imap.login(_env("UNISERVE_EMAIL_IMAP_USER"),
-                   _env("UNISERVE_EMAIL_IMAP_PASSWORD"))
+        imap.login(cfg.get("username") or cfg["email_address"], cfg["password"])
         imap.select("INBOX")
         _, data = imap.search(None, "UNSEEN")
         for num in (data[0].split() if data and data[0] else [])[:20]:
@@ -760,21 +815,89 @@ def fetch_email_inbound() -> list[dict]:
                 payload = parsed.get_payload(decode=True)
                 body = payload.decode(
                     parsed.get_content_charset() or "utf-8", "ignore") if payload else ""
-            out.append({"from": parsed.get("From", ""), "subject": subject,
-                        "body": body[:5000]})
+            from email.utils import parseaddr
+            from_name, from_addr = parseaddr(parsed.get("From", ""))
+            out.append({"from": from_name or from_addr,
+                        "email": from_addr,
+                        "subject": subject, "body": body[:5000]})
     return out
 
 
-def amazon_sync_reserved() -> dict:
-    """亚马逊 SP-API 同步预留：需开发者资质 + LWA 授权 + SigV4 签名，
-    本阶段不实现真实拉取，如实返回预留状态（不编造订单数据冒充真实同步）。"""
-    _, missing = env_configured("amazon")
-    if missing:
+def amazon_sync(db: Session, tenant_id: int, actor: str) -> dict:
+    """亚马逊同步：LWA 换 token 后拉订单（SP-API Orders v0）。
+
+    站内信（Messaging API）需额外角色权限，接口受限时如实标注卡点，
+    不编造站内信数据。订单同步成功即证明授权链路真实可用。
+    """
+    import urllib.parse
+    import urllib.request
+    from datetime import timedelta
+
+    from . import channel_config
+
+    cfg = channel_config.effective_config(db, tenant_id, "amazon")
+    if not cfg:
         raise HTTPException(
             status_code=409,
-            detail=f"亚马逊 SP-API 未配置（缺 {', '.join(missing)}）；"
-                   "可用模拟入站验证会话与合规拦截流程")
-    raise HTTPException(
-        status_code=501,
-        detail="SP-API 环境变量已配置，但真实拉取（LWA 换 token + SigV4 签名）"
-               "为预留实现，尚未启用；未拉取任何真实数据")
+            detail="亚马逊还没接入：在接入中心填 LWA Client ID/Secret、"
+                   "Refresh Token 与 Marketplace，测试通过后即可同步")
+    try:
+        token = channel_config.amazon_access_token(cfg)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"亚马逊授权失败：{channel_config._friendly_http(exc, '亚马逊')}") from exc
+    region_hosts = {
+        "ATVPDKIKX0DER": "sellingpartnerapi-na.amazon.com",
+        "A1F83G8C2ARO7P": "sellingpartnerapi-eu.amazon.com",
+        "A1PA6795UKMFR9": "sellingpartnerapi-eu.amazon.com",
+        "A1VC38T7YXB528": "sellingpartnerapi-fe.amazon.com",
+    }
+    host = region_hosts.get(cfg["marketplace_id"],
+                            "sellingpartnerapi-na.amazon.com")
+    created_after = (datetime.now(timezone.utc) - timedelta(days=30)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    query = urllib.parse.urlencode({
+        "MarketplaceIds": cfg["marketplace_id"],
+        "CreatedAfter": created_after})
+    req = urllib.request.Request(
+        f"https://{host}/orders/v0/orders?{query}",
+        headers={"x-amz-access-token": token,
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode())
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="亚马逊订单同步失败（授权已通过，可能是应用未获 Orders "
+                   f"角色权限）：{channel_config._friendly_http(exc, '亚马逊')}") from exc
+    ensure_channel(db, tenant_id, "amazon")
+    created = updated = 0
+    for o in (data.get("payload") or {}).get("Orders") or []:
+        order_no = o.get("AmazonOrderId") or ""
+        if not order_no:
+            continue
+        row = db.scalar(select(Order).where(
+            Order.tenant_id == tenant_id, Order.order_no == order_no))
+        if row is None:
+            row = Order(tenant_id=tenant_id, order_no=order_no)
+            db.add(row)
+            created += 1
+        else:
+            updated += 1
+        row.channel_kind = "amazon"
+        row.status = {"Shipped": "shipped", "Delivered": "delivered",
+                      "Canceled": "refunded"}.get(o.get("OrderStatus"), "paid")
+        total = o.get("OrderTotal") or {}
+        row.total_usd = float(total.get("Amount") or 0)
+        row.source, row.external_id = "amazon", order_no
+    audit.record(db, tenant_id, "channel_sync", actor=actor,
+                 payload={"channel": "amazon", "source": "amazon",
+                          "orders_created": created})
+    db.commit()
+    return {"channel": "amazon", "source": "amazon", "simulated": False,
+            "orders": {"created": created, "updated": updated},
+            "detail": "亚马逊订单同步完成。站内信同步受 SP-API Messaging "
+                      "角色权限限制：未获该角色时买家站内信无法自动拉取，"
+                      "回复请先在卖家中心处理，系统合规拦截对模拟/手工录入仍生效。"}

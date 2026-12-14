@@ -341,10 +341,11 @@ def translate_local(text: str) -> dict:
             "note": "本地规则无法完整翻译，未展示混杂译文"}
 
 
-def _translate_llm(text: str) -> dict | None:
-    base = os.environ.get("UNISERVE_LLM_BASE_URL", "").rstrip("/")
-    key = os.environ.get("UNISERVE_LLM_API_KEY", "")
-    model = os.environ.get("UNISERVE_LLM_MODEL", "")
+def _translate_llm(text: str, cfg: dict | None = None) -> dict | None:
+    base = ((cfg or {}).get("base_url")
+            or os.environ.get("UNISERVE_LLM_BASE_URL", "")).rstrip("/")
+    key = (cfg or {}).get("api_key") or os.environ.get("UNISERVE_LLM_API_KEY", "")
+    model = (cfg or {}).get("model") or os.environ.get("UNISERVE_LLM_MODEL", "")
     if not (base and key and model):
         return None
     masked, mapping = mask_pii(text)
@@ -365,13 +366,14 @@ def _translate_llm(text: str) -> dict | None:
         zh = _unmask(data["choices"][0]["message"]["content"].strip(), mapping)
         if zh and not _is_mixed(zh):
             return {"translation": zh, "provider": "llm", "coverage": 1.0,
-                    "note": f"大模型翻译（{model}）"}
+                    "note": f"大模型翻译（{model}）",
+                    "usage": data.get("usage") or {}}
     except Exception:
         pass
     return None
 
 
-def translate_to_zh(text: str) -> dict:
+def translate_to_zh(text: str, db=None, tenant_id: int | None = None) -> dict:
     text = (text or "").strip()
     if not text:
         return {"translation": "", "provider": "local_rules", "coverage": 1.0}
@@ -387,8 +389,15 @@ def translate_to_zh(text: str) -> dict:
         result = {"translation": zh, "provider": "local_rules", "coverage": 1.0,
                   "note": "本地句库整句译文"}
     provider = os.environ.get("UNISERVE_TRANSLATE_PROVIDER", "auto")
-    if result is None and provider == "openai_compatible":
-        result = _translate_llm(text)
+    # 商家自助 AI 配置优先：配了 Key 且未超月度上限，翻译走商家模型
+    ai_cfg = None
+    if db is not None and tenant_id is not None and provider != "local_rules":
+        from . import ai_config
+        blocked, _reason = ai_config.cap_blocked(db, tenant_id)
+        if not blocked:
+            ai_cfg = ai_config.effective_config(db, tenant_id)
+    if result is None and (ai_cfg or provider == "openai_compatible"):
+        result = _translate_llm(text, cfg=ai_cfg)
     if result is None and provider != "local_rules":
         src = "es" if detect_language(text) == "es" else "en"
         result = _translate_machine(text, src)

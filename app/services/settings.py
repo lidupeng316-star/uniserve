@@ -118,6 +118,7 @@ def default_settings() -> dict:
         "merchant_guide_dismissed": False,
         "merchant_selected_channel": "",
         "merchant_shadow_confirmed": False,
+        "email_poll_minutes": 5,
     }
 
 
@@ -135,6 +136,7 @@ _NUMERIC_FIELDS = {
     "model_cost_output_per_1k_usd": (0.0, 1000.0),
     "auto_reply_confidence_threshold": (0.0, 1.0),
     "widget_rate_limit_per_minute": (1, 10000),
+    "email_poll_minutes": (1, 1440),
 }
 _BOOL_FIELDS = {
     "queue_sort_enabled", "draft_adoption_tracking",
@@ -183,7 +185,7 @@ def _validate(patch: dict) -> dict:
                 )
             clean[key] = int(value) if key in (
                 "analytics_window_days", "knowledge_gap_min_count",
-                "widget_rate_limit_per_minute",
+                "widget_rate_limit_per_minute", "email_poll_minutes",
             ) else float(value)
         elif key in ("queue_high_risk_intents", "auto_reply_allowed_intents"):
             if not isinstance(value, list) or not all(

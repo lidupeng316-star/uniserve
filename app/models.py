@@ -372,3 +372,58 @@ class OnboardingState(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+class AiModelConfig(Base):
+    """商家自助 AI 模型配置（设置中心「AI 模型」区）。
+
+    API Key 只存 Fernet 密文 + 尾 4 位掩码，明文永不回传/落日志；
+    每租户一行。月度上限超限时问答/翻译自动回退本地规则。
+    """
+
+    __tablename__ = "ai_model_configs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(
+        ForeignKey("tenants.id"), unique=True, index=True)
+    preset: Mapped[str] = mapped_column(String(32), default="deepseek")
+    base_url: Mapped[str] = mapped_column(String(300), default="")
+    model: Mapped[str] = mapped_column(String(80), default="")
+    api_key_encrypted: Mapped[str] = mapped_column(Text, default="")
+    api_key_last4: Mapped[str] = mapped_column(String(8), default="")
+    enabled: Mapped[bool] = mapped_column(default=True)
+    monthly_cap_enabled: Mapped[bool] = mapped_column(default=False)
+    monthly_cap_usd: Mapped[float] = mapped_column(Float, default=10.0)
+    last_test_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    last_test_ok: Mapped[bool | None] = mapped_column(nullable=True)
+    last_test_message: Mapped[str] = mapped_column(String(300), default="")
+    updated_by: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+class ChannelCredential(Base):
+    """商家自助渠道凭据（邮箱/Shopify/WhatsApp/亚马逊）。
+
+    非密字段存 config_json；密钥字段逐个 Fernet 加密存 secrets_json，
+    接口只回掩码尾 4 位。状态由真实测试结果驱动：
+    未配置 / 待验证（已填未测或测试失败）/ 已接入（测试通过）。
+    """
+
+    __tablename__ = "channel_credentials"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    config_json: Mapped[str] = mapped_column(Text, default="{}")
+    secrets_json: Mapped[str] = mapped_column(Text, default="{}")
+    secret_last4_json: Mapped[str] = mapped_column(Text, default="{}")
+    enabled: Mapped[bool] = mapped_column(default=True)
+    last_test_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    last_test_ok: Mapped[bool | None] = mapped_column(nullable=True)
+    last_test_message: Mapped[str] = mapped_column(String(400), default="")
+    last_sync_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)

@@ -597,6 +597,20 @@
     .canned-edit-row input { width:100%; }
     #bulkBar .btn { min-height:44px; }
   }
+
+  /* AI 模型接入：服务商预设卡片（单选，选中态描边+底色，不只靠颜色） */
+  .ai-presets { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:var(--space-3); margin:var(--space-3) 0; }
+  .ai-preset { border:1px solid var(--color-border-strong); border-radius:var(--radius-container);
+    padding:var(--space-3); cursor:pointer; background:var(--color-surface); text-align:left; }
+  .ai-preset[aria-checked="true"] { border-color:var(--color-action);
+    box-shadow:inset 0 0 0 1px var(--color-action); }
+  .ai-preset .ai-preset-name { font:var(--type-body); font-weight:600; }
+  .ai-preset .ai-preset-note { font:var(--type-caption); color:var(--color-text-muted);
+    display:block; margin-top:var(--space-1); }
+  .ai-status { font:var(--type-body); padding:var(--space-3);
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-container);
+    margin-bottom:var(--space-3); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration:0ms !important; }
     .btn:active { transform:none; }
@@ -1855,8 +1869,7 @@ async function loadChannelsView() {
           <span class="badge ${CHANNEL_STATUS_BADGE[c.status] || "b-pending"}">
             <span class="dot"></span>${esc(c.status_label)}</span></div>
         <div class="channel-detail">${esc(c.detail)}。${esc(c.note)}</div>
-        ${c.env_vars.length ? `<div class="channel-env"><span>环境变量</span>${c.env_vars.map(v =>
-          `<span class="env-chip">${esc(v)}${c.missing_env.includes(v) ? " 未配置" : " 已配置"}</span>`).join("")}</div>` : ""}
+        ${c.source ? `<div class="channel-env"><span>凭据来源</span><span class="env-chip">${c.source === "merchant" ? "商家自助填写（加密存储）" : "部署环境变量"}</span></div>` : ""}
       </div>
     </div>`).join("");
   const keyRows = keys.api_keys.length ? keys.api_keys.map(k => `
@@ -1871,10 +1884,31 @@ async function loadChannelsView() {
   const byKind = Object.fromEntries(data.channels.map(c => [c.kind, c]));
   const selected = merchantProgress ? merchantProgress.selected_channel : "";
   const statusBadge = c => `<span class="badge ${CHANNEL_STATUS_BADGE[c.status] || "b-pending"}">
-    <span class="dot"></span>${c.kind === "web" && c.status === "simulation"
-      ? "可接入（生成代码即可）"
-      : {connected:"已接入", configured:"已接入（待验证）",
-         simulation:"模拟演示", not_configured:"未接入"}[c.status] || esc(c.status_label)}</span>`;
+    <span class="dot"></span>${{connected:"已接入", configured:"待验证",
+      not_configured:"未接入"}[c.status] || esc(c.status_label)}</span>`;
+  const channelForm = kind => {
+    const cfg = (byKind[kind] || {}).config;
+    if (!cfg) return "";
+    const fields = cfg.fields.map(f => `
+      <div class="field"><label for="ch-${kind}-${f.name}">${esc(f.label)}${f.required ? " *" : ""}${
+        f.masked ? `（已保存 ${esc(f.masked)}，不改请留空）` : ""}</label>
+        <input id="ch-${kind}-${f.name}" type="${f.type === "secret" ? "password" : f.type === "number" ? "number" : "text"}"
+          autocomplete="${f.type === "secret" ? "new-password" : "off"}"
+          placeholder="${esc(f.placeholder || "")}">
+        ${f.help ? `<div class="state-note" style="padding:var(--space-1) 0 0">${esc(f.help)}</div>` : ""}
+      </div>`).join("");
+    const testNote = cfg.last_test_message
+      ? `<div class="state-note" style="padding-top:0">上次测试：${cfg.last_test_ok ? "成功" : "失败"} · ${esc(cfg.last_test_message)}</div>` : "";
+    return `<div class="channel-form" data-kind="${kind}">${fields}${testNote}
+      <div class="notice" id="chNotice-${kind}" role="status"></div>
+      <div class="action-row">
+        <button class="btn btn-secondary" onclick="testChannelConfig('${kind}', this)">测试连接</button>
+        <button class="btn btn-primary" onclick="saveChannelConfig('${kind}', this)">保存凭据</button>
+        ${cfg.configured ? `<button class="btn btn-ghost" onclick="deleteChannelConfig('${kind}', this)">删除配置</button>` : ""}
+      </div>
+      <div class="card-note">凭据加密存在你自己的服务器上，页面只显示尾 4 位；只有管理员能改。</div>
+    </div>`;
+  };
   const selectBtn = kind => selected === kind
     ? '<span class="badge b-resolved"><span class="dot"></span>当前主渠道</span>'
     : `<button class="btn btn-secondary" onclick="selectChannel('${kind}', this)">选为我的主渠道</button>`;
@@ -1888,7 +1922,7 @@ async function loadChannelsView() {
   const merchantCards = `
   <div style="margin-top:var(--space-4)"><h3 style="font:600 var(--type-heading);margin:0 0 var(--space-2)">客户从哪里来？选一个渠道接入</h3>
     <div class="channel-detail">不用全接。先接客户最多的那个，跑顺了再加其他渠道。
-    状态说明：已接入 = 真实可用；模拟演示 = 先看流程，不会真发消息。</div>
+    状态说明：已接入 = 凭据测试通过、真实可用；待验证 = 已填凭据还没测通；未接入 = 还没填。所有凭据都由你自己填、加密存在自己服务器上。</div>
     <div class="channel-cards">
       <div class="panel channel-card">
         <div class="card-head"><h3>独立站客服组件</h3>${statusBadge(byKind.web)}</div>
@@ -1913,48 +1947,57 @@ async function loadChannelsView() {
         <div class="channel-detail">适合主要靠邮件和客户沟通的商家。买家邮件自动进工作台队列。</div>
         <ol>
           <li>准备一个专用客服邮箱（如 support@你的域名）</li>
-          <li>在邮箱设置里开启 IMAP/SMTP，并生成应用专用密码</li>
-          <li>把邮箱服务器地址与应用密码交给服务方配置（或自部署时填环境变量）</li>
-          <li>给客服邮箱发一封测试邮件，工作台出现新会话即接入成功</li>
+          <li>在邮箱设置里开启 IMAP/SMTP，生成应用专用密码</li>
+          <li>把邮箱、服务器和应用密码填到下方表单，点「测试连接」</li>
+          <li>保存后买家邮件自动进工作台（定时拉取，间隔可在设置里改），回复从这个邮箱发出</li>
         </ol>
-        <div class="action-row">${selectBtn("email")}</div>
-        <div class="card-note">当前为模拟演示：未配置真实邮箱时不会真收真发。</div>
+        ${channelForm("email")}
+        <div class="action-row">${selectBtn("email")}
+          <button class="btn btn-secondary" onclick="fetchEmail(this)">立即拉取邮件</button></div>
       </div>
       <div class="panel channel-card">
         <div class="card-head"><h3>Shopify 店铺</h3>${statusBadge(byKind.shopify)}</div>
         <div class="channel-detail">适合 Shopify 独立站。接入后订单和产品自动同步，AI 能查单查物流。</div>
         <ol>
           <li>Shopify 后台 → 设置 → 应用 → 开发应用，创建一个自定义应用</li>
-          <li>授予读取产品、读取订单权限并安装</li>
-          <li>复制 Admin API 访问令牌，交给服务方配置</li>
-          <li>同步一次订单，工作台能查到订单即接入成功</li>
+          <li>授予读取产品、读取订单权限并安装，复制 Admin API 访问令牌</li>
+          <li>把店铺域名和令牌填到下方表单，点「测试连接」</li>
+          <li>测试通过后点「同步产品与订单」，AI 就能查你的真实订单</li>
         </ol>
+        ${channelForm("shopify")}
         <div class="action-row">${selectBtn("shopify")}
-          <button class="btn btn-secondary" onclick="syncShopify(this)">先模拟同步看看</button></div>
-        <div class="card-note">当前为模拟演示数据，未连接你的真实店铺。</div>
+          <button class="btn btn-secondary" onclick="syncShopifyReal(this)">同步产品与订单</button>
+          <button class="btn btn-ghost" onclick="syncShopify(this)">模拟同步（演示数据）</button></div>
       </div>
       <div class="panel channel-card">
         <div class="card-head"><h3>WhatsApp</h3>${statusBadge(byKind.whatsapp)}</div>
         <div class="channel-detail">适合客户习惯用 WhatsApp 聊天的商家。需要官方企业号资质。</div>
         <ol>
-          <li>准备一个专用手机号（不能与个人 WhatsApp 共用）</li>
-          <li>在 Meta 开发者平台创建应用并开通 WhatsApp，企业验证预计 1–2 周</li>
-          <li>把回调地址与令牌交给服务方完成对接</li>
-          <li>用手机给企业号发消息，工作台出现会话即接入成功</li>
+          <li>准备一个专用手机号，在 Meta 开发者平台创建应用并开通 WhatsApp（企业验证预计 1–2 周）</li>
+          <li>把 Phone Number ID、访问令牌填到下方，Verify Token 自己编一串</li>
+          <li>把下方 Webhook 地址和 Verify Token 填到 Meta 后台 Webhook 配置，订阅 messages</li>
+          <li>点「测试连接」通过后，用手机给企业号发消息，工作台出现会话即接入成功</li>
         </ol>
-        <div class="action-row">${selectBtn("whatsapp")}</div>
-        <div class="card-note">当前为模拟演示；真实接入需 Meta 企业验证，提前申请。</div>
+        ${channelForm("whatsapp")}
+        <div class="field"><label>Webhook 地址（复制到 Meta 后台）</label>
+          <input id="waWebhookUrl" readonly></div>
+        <div class="action-row">${selectBtn("whatsapp")}
+          <button class="btn btn-secondary" onclick="copyWaWebhook(this)">复制 Webhook 地址</button></div>
       </div>
       <div class="panel channel-card">
         <div class="card-head"><h3>亚马逊站内信</h3>${statusBadge(byKind.amazon)}</div>
         <div class="channel-detail">适合亚马逊卖家。买家站内信进工作台，回复自动过合规检查。</div>
         <ol>
           <li>专业卖家账号在卖家中心申请 SP-API 开发者资质（审核预计 2–4 周，最慢，先申请）</li>
-          <li>创建应用并完成授权，把令牌交给服务方配置</li>
-          <li>同步站内信到工作台，确认合规拦截生效</li>
+          <li>创建应用并授权，拿到 LWA Client ID/Secret 与 Refresh Token</li>
+          <li>把凭据填到下方表单，点「测试连接」验证授权</li>
+          <li>测试通过后可同步订单；站内信受 Messaging 权限限制，见下方说明</li>
         </ol>
-        <div class="action-row">${selectBtn("amazon")}</div>
-        <div class="card-note">当前为模拟演示；索评、站外导流等违规话术会被系统拦截。</div>
+        ${channelForm("amazon")}
+        <div class="action-row">${selectBtn("amazon")}
+          <button class="btn btn-secondary" onclick="syncAmazon(this)">同步亚马逊订单</button></div>
+        <div class="card-note">站内信自动拉取需 SP-API Messaging 角色，未获批时请在卖家中心回复；
+        索评、站外导流等违规话术会被系统拦截。</div>
       </div>
       <div class="panel channel-card" id="testPanel">
         <div class="card-head"><h3>模拟买家测试</h3></div>
@@ -1981,7 +2024,7 @@ async function loadChannelsView() {
   <div class="settings-grid">
     <div>
       <div class="panel"><h3>渠道状态</h3>${rows}
-        <div class="state-note">接入步骤、所需资质与环境变量见仓库 docs/channels.md。
+        <div class="state-note">接入步骤与所需资质见仓库 docs/channels.md；凭据在上方卡片自助填写。
         公开演示当前${data.public_demo_enabled ? "开启（演示 Key 可用）" : "关闭（widget 必须店铺 Key）"}，
         渠道模拟${data.simulation_enabled ? "开启" : "关闭"}。</div>
       </div>
@@ -2043,7 +2086,90 @@ async function loadChannelsView() {
       </div>
     </div>
   </div>`;
+  for (const c of data.channels) {
+    if (!c.config) continue;
+    for (const f of c.config.fields) {
+      const el = document.getElementById(`ch-${c.kind}-${f.name}`);
+      if (el && f.type !== "secret") el.value = f.value || "";
+    }
+  }
+  const waUrl = document.getElementById("waWebhookUrl");
+  if (waUrl) waUrl.value = location.origin + "/api/channels/whatsapp/webhook";
 }
+/* ===== 商家自助渠道凭据（加密存储，只回掩码） ===== */
+function channelFormValues(kind) {
+  const values = {};
+  document.querySelectorAll(`.channel-form[data-kind="${kind}"] input`).forEach(el => {
+    values[el.id.replace(`ch-${kind}-`, "")] = el.value.trim();
+  });
+  return values;
+}
+function channelNotice(kind, msg, ok) {
+  const n = document.getElementById("chNotice-" + kind);
+  if (n) { n.textContent = msg; n.className = "notice " + (ok ? "ok" : "err"); }
+}
+async function saveChannelConfig(kind, btn) {
+  btn.disabled = true;
+  try {
+    await api(`/api/channels/${kind}/config`,
+      {method: "PUT", body: JSON.stringify(channelFormValues(kind))});
+    channelNotice(kind, "凭据已加密保存，点「测试连接」验证通过后即接入成功", true);
+    setTimeout(loadChannelsView, 600);
+  } catch (e) { channelNotice(kind, "保存失败：" + e.message, false); btn.disabled = false; }
+}
+async function testChannelConfig(kind, btn) {
+  btn.disabled = true; channelNotice(kind, "正在真实连接验证…", true);
+  try {
+    const r = await api(`/api/channels/${kind}/config/test`,
+      {method: "POST", body: JSON.stringify(channelFormValues(kind))});
+    channelNotice(kind, r.message, r.ok);
+    if (r.ok) setTimeout(loadChannelsView, 800);
+  } catch (e) { channelNotice(kind, "测试失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function deleteChannelConfig(kind, btn) {
+  btn.disabled = true;
+  try {
+    await api(`/api/channels/${kind}/config`, {method: "DELETE"});
+    channelNotice(kind, "配置已删除，该渠道回到未接入", true);
+    setTimeout(loadChannelsView, 600);
+  } catch (e) { channelNotice(kind, "删除失败：" + e.message, false); btn.disabled = false; }
+}
+async function fetchEmail(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/channels/email/fetch", {method: "POST"});
+    channelsNotice(`邮箱拉取完成：${r.fetched} 封新邮件已进工作台队列`, true);
+    loadStats().catch(()=>{});
+  } catch (e) { channelsNotice("拉取失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function syncShopifyReal(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/channels/shopify/sync",
+      {method: "POST", body: JSON.stringify({mode: "real"})});
+    channelsNotice(`Shopify 真实同步完成：产品新建 ${r.products.created}/更新 ${r.products.updated}，` +
+      `订单新建 ${r.orders.created}/更新 ${r.orders.updated}`, true);
+  } catch (e) { channelsNotice("同步失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function syncAmazon(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/channels/amazon/sync", {method: "POST"});
+    channelsNotice(`亚马逊订单同步完成：新建 ${r.orders.created}/更新 ${r.orders.updated}。${r.detail}`, true);
+  } catch (e) { channelsNotice("同步失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+function copyWaWebhook(btn) {
+  const el = document.getElementById("waWebhookUrl");
+  el.select();
+  navigator.clipboard?.writeText(el.value);
+  btn.textContent = "已复制";
+  setTimeout(() => btn.textContent = "复制 Webhook 地址", 1500);
+}
+
 async function createKey(btn) {
   btn.disabled = true;
   try {
@@ -2234,6 +2360,10 @@ async function loadSettingsView() {
     </div>`;
   settingsBody.innerHTML = `
   ${data.can_edit ? "" : '<div class="state-note">当前角色只能查看设置，修改需管理员账号。</div>'}
+  <div class="panel" style="margin-top:var(--space-4)" id="aiModelPanel">
+    <h3>AI 模型接入（实时对话）</h3>
+    <div id="aiModelBody"><div class="state-note">加载中…</div></div>
+  </div>
   <div class="settings-grid">
     <div>
       <div class="panel"><h3>待人工队列排序</h3>
@@ -2277,8 +2407,8 @@ async function loadSettingsView() {
           "决策顺序：复杂意图 → 低置信度 → 西语 → 默认；决策与用量写审计",
           s.model_routing_enabled)}
         <div class="state-note" style="padding-top:0">${data.external_llm_configured
-          ? "外部模型密钥已通过环境变量配置，指向外部的路由将真实调用并按下方单价估算成本。"
-          : "未配置真实 API 密钥：指向外部的路由会自动落本地抽取式并在审计中标注，成本为 0。"}</div>
+          ? "AI 模型已接入（见上方「AI 模型接入」），指向外部的路由将真实调用并按下方单价估算成本。"
+          : "还没接入 AI 模型：在上方「AI 模型接入」填你自己的 API Key 即可；未接入时指向外部的路由自动落本地抽取式，成本为 0。"}</div>
         ${routeField("setRouteDefault", "默认路由",
           s.model_route_default_provider, s.model_route_default_model)}
         ${routeField("setRouteComplex", "复杂意图路由",
@@ -2330,6 +2460,9 @@ async function loadSettingsView() {
         ${switchRow("setPublicDemo", "公开演示开关",
           "开启时买家演示页可用演示 Key（仅演示租户）；关闭后 widget 必须每店铺 API Key",
           s.public_demo_enabled)}
+        ${numField("setEmailPoll", "客服邮箱拉取间隔（分钟）",
+          s.email_poll_minutes || 5, "1",
+          "接入客服邮箱后，系统按此间隔自动拉新邮件进队列")}
         ${numField("setWidgetRate", "网页组件限流（每访客每分钟）",
           s.widget_rate_limit_per_minute, "1",
           "超限返回 429；整店 Key 总量上限为该值 20 倍。API Key 在「渠道接入」页管理")}
@@ -2371,6 +2504,7 @@ async function loadSettingsView() {
   document.getElementById("setRouteSpanishModel").value = s.model_route_spanish_model;
   document.getElementById("setCustomPhrases").value =
     (s.compliance_custom_blocked_phrases || []).join("\n");
+  loadAiModelPanel(data.can_edit);
 }
 function cannedRowEl(r, canEdit) {
   const row = document.createElement("div");
@@ -2436,6 +2570,7 @@ async function saveSettings() {
     auto_reply_confidence_threshold: num("setAutoThreshold"),
     public_demo_enabled: document.getElementById("setPublicDemo").checked,
     widget_rate_limit_per_minute: num("setWidgetRate"),
+    email_poll_minutes: num("setEmailPoll"),
   };
   btn.disabled = true;
   try {
@@ -2450,6 +2585,116 @@ async function saveSettings() {
     notice.textContent = "保存失败：" + e.message;
     notice.classList.add("err");
   } finally { btn.disabled = false; }
+}
+
+/* ===== AI 模型接入（商家自助填 Key，加密存储只回掩码） ===== */
+let aiModelData = null, aiPreset = "deepseek";
+async function loadAiModelPanel(canEdit) {
+  const body = document.getElementById("aiModelBody");
+  if (!body) return;
+  try { aiModelData = await api("/api/settings/ai-model"); }
+  catch (e) { body.innerHTML = `<div class="state-note err">AI 模型状态加载失败：${esc(e.message)}</div>`; return; }
+  const d = aiModelData, dis = canEdit ? "" : "disabled";
+  aiPreset = d.preset || "deepseek";
+  const statusHtml = d.mode === "external"
+    ? `<strong>已接入 AI 模型</strong>：问答、AI 草稿与中文翻译走你自己的模型
+       （${esc(d.model)}），费用从你的 API 账户扣除。`
+    : `<strong>当前为本地规则模式</strong>：${esc(d.local_mode_note.replace(/^当前为本地规则模式：/, ""))}`;
+  const capHtml = d.cap_blocked ? `<div class="state-note err">${esc(d.cap_blocked_reason)}</div>` : "";
+  const testHtml = d.last_test_message
+    ? `<div class="state-note" style="padding-top:0">上次测试：${d.last_test_ok ? "成功" : "失败"} · ${esc(d.last_test_message)}</div>` : "";
+  body.innerHTML = `
+    <div class="ai-status">${statusHtml}${capHtml}</div>
+    <div class="channel-detail">为什么要接：接了 AI，回复像真人客服一样自然，能理解买家的
+      各种问法；不接也能用，但回复是按产品资料抽取拼装的模板式回答。
+      Key 只加密存在你自己的服务器上，页面只显示尾 4 位。</div>
+    <div class="ai-presets" role="radiogroup" aria-label="选择 AI 服务商">
+      ${d.presets.map(pr => `
+      <button type="button" class="ai-preset" role="radio" data-preset="${pr.id}"
+        aria-checked="${pr.id === aiPreset}" ${dis} onclick="pickAiPreset('${pr.id}')">
+        <span class="ai-preset-name">${esc(pr.name)}${pr.recommended ? "（推荐）" : ""}</span>
+        <span class="ai-preset-note">${esc(pr.signup_hint)}</span>
+        <span class="ai-preset-note">${esc(pr.price_hint)}</span>
+        ${pr.signup_url ? `<span class="ai-preset-note">申请地址：${esc(pr.signup_url)}</span>` : ""}
+      </button>`).join("")}
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="aiBaseUrl">接口地址（Base URL）</label>
+        <input id="aiBaseUrl" ${dis} autocomplete="off"></div>
+      <div class="field"><label for="aiModelName">模型名</label>
+        <input id="aiModelName" ${dis} autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="aiApiKey">API Key${d.api_key_masked ? `（已保存 ${esc(d.api_key_masked)}，不改请留空）` : ""}</label>
+      <input id="aiApiKey" type="password" ${dis} autocomplete="new-password"
+        placeholder="粘贴你在服务商平台创建的密钥"></div>
+    <label class="switch-row"><input type="checkbox" id="aiEnabled" ${d.enabled || !d.configured ? "checked" : ""} ${dis}>
+      <span>启用 AI 模型<span class="switch-note">关闭后回到本地规则模式，Key 仍加密保留</span></span></label>
+    <label class="switch-row"><input type="checkbox" id="aiCapEnabled" ${d.monthly_cap_enabled ? "checked" : ""} ${dis}>
+      <span>月度费用上限<span class="switch-note">超限自动回退本地规则并提示，防账单失控</span></span></label>
+    <div class="field"><label for="aiCapUsd">每月上限（美元，估算口径）</label>
+      <input id="aiCapUsd" type="number" step="1" min="0" value="${d.monthly_cap_usd}" ${dis}></div>
+    <div class="channel-detail">本月用量（${esc(d.usage.month)}）：调用 ${d.usage.calls} 次 ·
+      token ${d.usage.total_tokens}（${d.usage.token_source === "provider" ? "服务商返回" : "估算"}）·
+      估算费用 $${Number(d.usage.estimated_cost_usd).toFixed(4)}。
+      费用由商家自己的 API 账户承担，本系统不代收。</div>
+    ${testHtml}
+    <div class="notice" id="aiModelNotice" role="status"></div>
+    ${canEdit ? `<div class="action-row" style="margin-top:var(--space-3)">
+      <button class="btn btn-secondary" onclick="testAiModel(this)">测试连接</button>
+      <button class="btn btn-primary" onclick="saveAiModel(this)">保存并启用</button>
+      ${d.configured ? '<button class="btn btn-ghost" onclick="deleteAiModel(this)">删除配置</button>' : ""}
+    </div>` : '<div class="state-note">只有管理员可以修改 AI 模型配置。</div>'}`;
+  document.getElementById("aiBaseUrl").value = d.base_url ||
+    (d.presets.find(pr => pr.id === aiPreset) || {}).base_url || "";
+  document.getElementById("aiModelName").value = d.model ||
+    (d.presets.find(pr => pr.id === aiPreset) || {}).model || "";
+}
+function pickAiPreset(id) {
+  aiPreset = id;
+  document.querySelectorAll(".ai-preset").forEach(el =>
+    el.setAttribute("aria-checked", el.dataset.preset === id ? "true" : "false"));
+  const pr = (aiModelData.presets || []).find(x => x.id === id);
+  if (pr && pr.base_url) document.getElementById("aiBaseUrl").value = pr.base_url;
+  if (pr && pr.model) document.getElementById("aiModelName").value = pr.model;
+}
+function aiModelForm() {
+  return {preset: aiPreset,
+    base_url: document.getElementById("aiBaseUrl").value.trim(),
+    model: document.getElementById("aiModelName").value.trim(),
+    api_key: document.getElementById("aiApiKey").value.trim(),
+    enabled: document.getElementById("aiEnabled").checked,
+    monthly_cap_enabled: document.getElementById("aiCapEnabled").checked,
+    monthly_cap_usd: Number(document.getElementById("aiCapUsd").value || 0)};
+}
+function aiNotice(msg, ok) {
+  const n = document.getElementById("aiModelNotice");
+  n.textContent = msg; n.className = "notice " + (ok ? "ok" : "err");
+}
+async function testAiModel(btn) {
+  btn.disabled = true; aiNotice("正在发一条最小请求测试连接…", true);
+  try {
+    const r = await api("/api/settings/ai-model/test",
+      {method: "POST", body: JSON.stringify(aiModelForm())});
+    aiNotice(r.message, r.ok);
+  } catch (e) { aiNotice("测试失败：" + e.message, false); }
+  finally { btn.disabled = false; }
+}
+async function saveAiModel(btn) {
+  btn.disabled = true;
+  try {
+    await api("/api/settings/ai-model",
+      {method: "PUT", body: JSON.stringify(aiModelForm())});
+    aiNotice("已保存，问答、AI 草稿与翻译将走你的 AI 模型", true);
+    loadSettingsView();
+  } catch (e) { aiNotice("保存失败：" + e.message, false); btn.disabled = false; }
+}
+async function deleteAiModel(btn) {
+  btn.disabled = true;
+  try {
+    await api("/api/settings/ai-model", {method: "DELETE"});
+    aiNotice("已删除，回到本地规则模式", true);
+    loadSettingsView();
+  } catch (e) { aiNotice("删除失败：" + e.message, false); btn.disabled = false; }
 }
 
 if (token) showApp().catch(() => logout());
