@@ -934,7 +934,7 @@ async function showApp(user) {
   document.getElementById("loginView").style.display = "none";
   document.getElementById("appView").style.display = "block";
   document.getElementById("tenantName").textContent =
-    user.tenant_name + (user.tenant_is_readonly ? " · 只读演示" : "");
+    (user.tenant_name || "我的店铺") + (user.tenant_is_readonly ? " · 只读演示" : "");
   document.getElementById("userName").textContent = user.display_name;
   document.getElementById("userRole").textContent = user.role;
   refreshAll();
@@ -2360,6 +2360,12 @@ async function loadSettingsView() {
     </div>`;
   settingsBody.innerHTML = `
   ${data.can_edit ? "" : '<div class="state-note">当前角色只能查看设置，修改需管理员账号。</div>'}
+  <div class="panel" style="margin-top:var(--space-4)"><h3>店铺信息</h3>
+    <div class="field"><label for="setShopName">店铺名（显示在工作台左上角）</label>
+      <input id="setShopName" type="text" maxlength="120" ${dis}>
+      <div class="state-note" style="padding:var(--space-1) 0 0">改成你自己的店铺名，保存后立即生效。</div></div>
+    ${data.can_edit ? '<button class="btn btn-primary" onclick="saveShopName()">保存店铺名</button>' : ""}
+  </div>
   <div class="panel" style="margin-top:var(--space-4)" id="aiModelPanel">
     <h3>AI 模型接入（实时对话）</h3>
     <div id="aiModelBody"><div class="state-note">加载中…</div></div>
@@ -2504,7 +2510,18 @@ async function loadSettingsView() {
   document.getElementById("setRouteSpanishModel").value = s.model_route_spanish_model;
   document.getElementById("setCustomPhrases").value =
     (s.compliance_custom_blocked_phrases || []).join("\n");
+  document.getElementById("setShopName").value = data.shop_name || "我的店铺";
   loadAiModelPanel(data.can_edit);
+}
+async function saveShopName() {
+  const notice = document.getElementById("settingsNotice");
+  const name = document.getElementById("setShopName").value.trim();
+  if (!name) { notice.className = "notice err"; notice.textContent = "店铺名不能为空"; return; }
+  try {
+    const r = await api("/api/settings/shop-name", {method:"PUT", body: JSON.stringify({shop_name:name})});
+    document.getElementById("tenantName").textContent = r.shop_name;
+    notice.className = "notice ok"; notice.textContent = "店铺名已保存";
+  } catch (e) { notice.className = "notice err"; notice.textContent = "保存失败：" + e.message; }
 }
 function cannedRowEl(r, canEdit) {
   const row = document.createElement("div");

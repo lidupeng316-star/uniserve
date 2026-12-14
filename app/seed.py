@@ -1,4 +1,4 @@
-"""种子数据：示例店铺「深圳 3C 配件跨境卖家」+ 一个对照租户（验证隔离）。
+"""种子数据：默认店铺「我的店铺」（商家可在设置中心改名）+ 一个对照租户（验证隔离）。
 
 演示账号（仅本地演示，上线必须改）：
   admin@demo.uniserve / demo123456
@@ -34,11 +34,22 @@ def _ago(hours: float) -> datetime:
     return datetime.now(timezone.utc) - timedelta(hours=hours)
 
 
+LEGACY_SEED_TENANT_NAME = "深圳 3C 配件跨境卖家"
+
+
 def seed_if_empty(db: Session) -> bool:
     if db.scalar(select(Tenant.id).limit(1)):
+        # 存量库迁移：旧种子示例店铺名改为中性「我的店铺」（商家可再改名）
+        legacy = db.scalars(
+            select(Tenant).where(Tenant.name == LEGACY_SEED_TENANT_NAME)
+        ).all()
+        for t in legacy:
+            t.name = "我的店铺"
+        if legacy:
+            db.commit()
         return False
 
-    tenant = Tenant(name="深圳 3C 配件跨境卖家", plan="demo")
+    tenant = Tenant(name="我的店铺", plan="demo")
     other = Tenant(name="对照租户（隔离测试）", plan="demo")
     db.add_all([tenant, other])
     db.flush()

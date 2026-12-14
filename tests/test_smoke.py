@@ -46,7 +46,7 @@ def test_unauthorized_returns_401(client):
 def test_login_list_detail_reply_resolve_flow(client):
     headers = login(client)
     me = client.get("/api/auth/me", headers=headers).json()
-    assert me["tenant_name"] == "深圳 3C 配件跨境卖家"
+    assert me["tenant_name"] == "我的店铺"
     assert me["role"] == "admin"
 
     convs = client.get("/api/conversations", headers=headers).json()
@@ -116,3 +116,21 @@ def test_products_orders_stats(client):
     assert stats["waiting_human"] == 4
     # 阶段 3：AI 独立解决为真实统计（种子中已解决且无人工消息的会话）
     assert stats["ai_resolved"] >= 17
+
+
+def test_shop_name_editable_by_admin_only(client):
+    headers = login(client)
+    assert client.get("/api/settings", headers=headers).json()["shop_name"] == "我的店铺"
+    r = client.put("/api/settings/shop-name", headers=headers,
+                   json={"shop_name": "鹏哥的店"})
+    assert r.status_code == 200, r.text
+    assert client.get("/api/auth/me", headers=headers).json()["tenant_name"] == "鹏哥的店"
+    # 空名拒绝；客服角色无权改
+    assert client.put("/api/settings/shop-name", headers=headers,
+                      json={"shop_name": "  "}).status_code == 422
+    agent = login(client, email="agent@demo.uniserve")
+    assert client.put("/api/settings/shop-name", headers=agent,
+                      json={"shop_name": "乱改"}).status_code == 403
+    # 还原，避免影响其他用例顺序
+    client.put("/api/settings/shop-name", headers=headers,
+               json={"shop_name": "我的店铺"})

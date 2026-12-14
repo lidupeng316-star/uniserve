@@ -3,12 +3,13 @@
 
 读取需登录（全角色）；修改仅管理员，字段校验见 services/settings.py。
 """
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import current_user
-from ..models import User
+from ..models import Tenant, User
 from ..services import audit
 from ..services import settings as settings_svc
 from ..services import ai_config as ai_config_svc
@@ -21,7 +22,9 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 @router.get("/settings")
 def get_settings(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    tenant = db.get(Tenant, user.tenant_id)
     return {
+        "shop_name": tenant.name if tenant else "我的店铺",
         "settings": settings_svc.get_settings(db, user.tenant_id),
         "intent_options": [
             {"intent": k, "label": v} for k, v in INTENT_ZH.items()
@@ -49,3 +52,30 @@ def update_settings(
         payload={"fields": sorted(patch.keys())}, commit=True,
     )
     return {"settings": updated, "can_edit": True}
+
+
+class ShopNameIn(BaseModel):
+    shop_name: str
+
+
+@router.put("/settings/shop-name")
+def update_shop_name(
+    body: ShopNameIn, user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """商家自助修改店铺名（工作台左上角显示）。仅管理员。"""
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="只有管理员可以修改店铺名")
+    name = body.shop_name.strip()
+    if not name or len(name) > 120:
+        raise HTTPException(status_code=422, detail="店铺名不能为空且不超过 120 字")
+    tenant = db.get(Tenant, user.tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="店铺不存在")
+    tenant.name = name
+    db.commit()
+    audit.record(
+        db, user.tenant_id, "shop_name_updated", actor=user.email,
+        payload={"shop_name": name}, commit=True,
+    )
+    return {"shop_name": name}
