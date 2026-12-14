@@ -1,0 +1,14 @@
+services:
+  uniserve:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # 阶段 0 用容器内 SQLite；阶段 1 切 PostgreSQL+pgvector 时
+      # 在此加 postgres 服务并把连接串改为 postgresql+psycopg://...
+      UNISERVE_SECRET_KEY: "change-me-in-production"
+      UNISERVE_DATABASE_URL: "sqlite:////app/data/uniserve.db"
+    volumes:
+      - uniserve-data:/app/data
+volumes:
+  uniserve-data:

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniServe 跨境智能客服工作台</title>
+<style>
+  /* ===== 设计 token（DESIGN.md §2–§4、§7 的唯一落地处；组件内禁止裸值） ===== */
+  :root {
+    --color-canvas:#F7F8FA; --color-surface:#FFFFFF; --color-surface-raised:#FFFFFF;
+    --color-surface-sunken:#EEF2F7; --color-text:#1A2332; --color-text-secondary:#475569;
+    --color-text-muted:#64748B; --color-border:#E2E8F0; --color-border-strong:#CBD5E1;
+    --color-action:#175CD3; --color-action-hover:#0F4DB0; --color-on-action:#FFFFFF;
+    --color-action-soft:#EFF6FF; --color-focus:#175CD3; --color-brand:#0F2A4A;
+    --color-danger:#B42318; --color-danger-soft:#FEF3F2;
+    --color-warning:#B54708; --color-warning-soft:#FFFAEB;
+    --color-success:#027A48; --color-success-soft:#ECFDF3;
+    --color-info:#175CD3; --color-info-soft:#EFF6FF;
+    --font-ui:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Helvetica Neue",Arial,"DejaVu Sans",sans-serif;
+    --font-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+    --type-display:28px/36px; --type-title:20px/28px; --type-heading:16px/24px;
+    --type-body:14px/22px; --type-small:13px/20px; --type-caption:12px/18px;
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px;
+    --space-6:24px; --space-8:32px; --space-10:40px; --space-12:48px;
+    --radius-control:8px; --radius-badge:6px; --radius-container:12px; --radius-dialog:16px; --radius-pill:999px;
+    --shadow-popover:0 4px 16px rgb(16 24 40 / .08);
+    --shadow-dialog:0 12px 32px rgb(16 24 40 / .16);
+    --motion-press:90ms; --motion-micro:120ms; --motion-small:180ms; --motion-medium:240ms;
+    --ease-standard:cubic-bezier(.2,0,0,1); --ease-enter:cubic-bezier(0,0,0,1); --ease-exit:cubic-bezier(.3,0,1,1);
+    --sidebar-w:208px; --queue-w:360px;
+  }
+  [data-theme="dark"] {
+    --color-canvas:#0E1622; --color-surface:#16202F; --color-surface-raised:#1C2A3D;
+    --color-surface-sunken:#0A111C; --color-text:#E6EDF7; --color-text-secondary:#C3CFDE;
+    --color-text-muted:#A8B6C8; --color-border:#263449; --color-border-strong:#3A4D68;
+    --color-action-hover:#2E7CD6; --color-action-soft:#173763; --color-focus:#7FB3E8;
+    --color-danger:#F97066; --color-danger-soft:#3D1D1A;
+    --color-warning:#FDB022; --color-warning-soft:#3A2A10;
+    --color-success:#32D583; --color-success-soft:#123528;
+    --color-info:#7FB3E8; --color-info-soft:#173763;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; font-family:var(--font-ui); font:var(--type-body);
+    background:var(--color-canvas); color:var(--color-text);
+    font-variant-numeric:tabular-nums; overflow:hidden;
+  }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+  .mono { font-family:var(--font-mono); font-size:13px; }
+
+  /* ===== 按钮（DESIGN.md §6） ===== */
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2);
+    height:36px; padding:0 var(--space-4); border-radius:var(--radius-control);
+    border:1px solid transparent; font:500 var(--type-small); white-space:nowrap;
+    transition:background-color var(--motion-micro) var(--ease-standard),
+               transform var(--motion-press) var(--ease-standard);
+  }
+  .btn:active { transform:scale(.98); }
+  .btn[disabled] { opacity:.55; cursor:default; transform:none; }
+  .btn-primary { background:var(--color-action); color:var(--color-on-action); }
+  .btn-primary:hover:not([disabled]) { background:var(--color-action-hover); }
+  .btn-secondary { background:var(--color-surface); border-color:var(--color-border-strong); color:var(--color-text); }
+  .btn-secondary:hover:not([disabled]) { background:var(--color-surface-sunken); }
+  .btn-ghost { background:transparent; color:var(--color-text-secondary); }
+  .btn-ghost:hover:not([disabled]) { background:var(--color-surface-sunken); color:var(--color-text); }
+  .btn-lg { height:44px; padding:0 var(--space-5); font:500 var(--type-body); }
+
+  /* ===== 登录（仅 token 化，改版在步骤 6） ===== */
+  #loginView {
+    max-width:400px; margin:10vh auto 0; background:var(--color-surface);
+    border:1px solid var(--color-border); border-radius:var(--radius-dialog);
+    padding:var(--space-8); box-shadow:var(--shadow-dialog);
+  }
+  #loginView .brand { font:600 var(--type-display); color:var(--color-brand); }
+  [data-theme="dark"] #loginView .brand { color:var(--color-text); }
+  #loginView h1 { font:600 var(--type-heading); margin:var(--space-4) 0 0; }
+  #loginView label { display:block; font:500 var(--type-small); margin:var(--space-4) 0 var(--space-2); }
+  #loginView input {
+    width:100%; height:44px; padding:0 var(--space-3);
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-control);
+    background:var(--color-surface);
+  }
+  #loginView input:focus { border-color:var(--color-action); }
+  #loginView .btn { width:100%; margin-top:var(--space-6); }
+  .error { color:var(--color-danger); font:var(--type-small); margin-top:var(--space-3); }
+  .error:empty { display:none; }
+  .demo-hint {
+    background:var(--color-action-soft); border-radius:var(--radius-container);
+    padding:var(--space-3); font:var(--type-small); color:var(--color-text-secondary);
+    margin-top:var(--space-4);
+  }
+
+  /* ===== 应用壳：侧栏 + 队列 + 详情（DESIGN.md §5） ===== */
+  #appView { display:none; height:100dvh; }
+  .shell {
+    display:grid; height:100%;
+    grid-template-columns:var(--sidebar-w) var(--queue-w) minmax(0,1fr);
+  }
+
+  /* 侧栏 */
+  .sidebar {
+    background:var(--color-surface); border-right:1px solid var(--color-border);
+    display:flex; flex-direction:column; padding:var(--space-4) var(--space-3);
+    gap:var(--space-6); overflow-y:auto;
+  }
+  .sidebar .brand { font:600 var(--type-heading); color:var(--color-brand); padding:0 var(--space-2); }
+  [data-theme="dark"] .sidebar .brand { color:var(--color-text); }
+  .sidebar .tenant { font:var(--type-caption); color:var(--color-text-muted); padding:0 var(--space-2); margin-top:var(--space-1); }
+  .nav-label { font:500 var(--type-caption); color:var(--color-text-muted); padding:0 var(--space-2); margin-bottom:var(--space-2); }
+  .nav-item {
+    display:flex; align-items:center; gap:var(--space-2); width:100%;
+    height:36px; padding:0 var(--space-2); border:0; border-radius:var(--radius-control);
+    background:transparent; font:var(--type-small); color:var(--color-text-secondary);
+    text-align:left; transition:background-color var(--motion-micro) var(--ease-standard);
+  }
+  .nav-item:hover { background:var(--color-surface-sunken); }
+  .nav-item.active { background:var(--color-action-soft); color:var(--color-text); font-weight:500; }
+  .nav-item .count { margin-left:auto; font:var(--type-caption); color:var(--color-text-muted); }
+  .nav-item .dot { width:6px; height:6px; border-radius:var(--radius-pill); flex:none; }
+  .dot-danger { background:var(--color-danger); } .dot-warning { background:var(--color-warning); }
+  .dot-info { background:var(--color-info); } .dot-success { background:var(--color-success); }
+  .dot-neutral { background:var(--color-border-strong); }
+  .sidebar .spacer { flex:1; }
+  .sidebar .today { font:var(--type-caption); color:var(--color-text-muted); padding:0 var(--space-2); }
+  .user-box { border-top:1px solid var(--color-border); padding-top:var(--space-3); }
+  .user-box .who { font:500 var(--type-small); padding:0 var(--space-2); }
+  .user-box .role { font:var(--type-caption); color:var(--color-text-muted); padding:0 var(--space-2); margin-bottom:var(--space-2); }
+  .user-actions { display:flex; gap:var(--space-1); }
+  .user-actions .btn { padding:0 var(--space-2); }
+
+  /* 会话队列 */
+  .queue {
+    background:var(--color-surface); border-right:1px solid var(--color-border);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .queue-head { padding:var(--space-4) var(--space-4) var(--space-3); border-bottom:1px solid var(--color-border); }
+  .queue-head h2 { font:600 var(--type-heading); margin:0; }
+  .queue-head .sub { font:var(--type-caption); color:var(--color-text-muted); margin-top:var(--space-1); }
+  .filters { display:flex; gap:var(--space-2); margin-top:var(--space-3); }
+  .filters select {
+    height:36px; padding:0 var(--space-2); border:1px solid var(--color-border-strong);
+    border-radius:var(--radius-control); background:var(--color-surface); font:var(--type-small);
+    min-width:0; flex:1;
+  }
+  #convList { flex:1; overflow-y:auto; min-height:0; }
+  .conv {
+    display:block; width:100%; text-align:left; background:transparent; border:0;
+    border-bottom:1px solid var(--color-border); padding:var(--space-3) var(--space-4);
+    min-height:72px; position:relative;
+    transition:background-color var(--motion-micro) var(--ease-standard);
+  }
+  .conv:hover { background:var(--color-canvas); }
+  .conv.active { background:var(--color-action-soft); }
+  .conv.urgent::before {
+    content:""; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--color-danger);
+  }
+  .conv .row1 { display:flex; align-items:center; gap:var(--space-2); }
+  .conv .name { font:600 var(--type-body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv .time { margin-left:auto; font:var(--type-caption); color:var(--color-text-muted); flex:none; }
+  .conv .subject { display:block; font:var(--type-body); margin-top:var(--space-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv .last {
+    display:block; font:var(--type-small); color:var(--color-text-secondary); margin-top:var(--space-1);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .conv .meta { display:flex; align-items:center; gap:var(--space-2); margin-top:var(--space-2); flex-wrap:nowrap; overflow:hidden; white-space:nowrap;
+    font:var(--type-caption); color:var(--color-text-muted); }
+  .badge {
+    display:inline-flex; white-space:nowrap; align-items:center; gap:var(--space-1); flex:none;
+    font:500 var(--type-caption); border-radius:var(--radius-badge); padding:2px var(--space-2);
+  }
+  .badge .dot { width:6px; height:6px; border-radius:var(--radius-pill); }
+  .b-waiting_human { background:var(--color-danger-soft); color:var(--color-danger); }
+  .b-waiting_human .dot { background:var(--color-danger); }
+  .b-pending { background:var(--color-warning-soft); color:var(--color-warning); }
+  .b-pending .dot { background:var(--color-warning); }
+  .b-ai_handling { background:var(--color-info-soft); color:var(--color-info); }
+  .b-ai_handling .dot { background:var(--color-info); }
+  .b-resolved { background:var(--color-success-soft); color:var(--color-success); }
+  .b-resolved .dot { background:var(--color-success); }
+
+  /* 会话详情 */
+  .detail { display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--color-canvas); }
+  .detail-head {
+    background:var(--color-surface); border-bottom:1px solid var(--color-border);
+    padding:var(--space-3) var(--space-5);
+  }
+  .detail-head .title-row { display:flex; align-items:center; gap:var(--space-3); }
+  .detail-head .title { flex:1; min-width:0; font:600 var(--type-heading); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .detail-head .meta { font:var(--type-caption); color:var(--color-text-muted); margin-top:var(--space-1); }
+  #backBtn { display:none; }
+  #summary {
+    display:none; margin-top:var(--space-3); background:var(--color-surface-sunken);
+    border-radius:var(--radius-container); padding:var(--space-3) var(--space-4);
+    font:var(--type-small); color:var(--color-text-secondary);
+  }
+  #summary .summary-label { font-weight:600; color:var(--color-text); }
+  #messages { flex:1; overflow-y:auto; min-height:0; padding:var(--space-4) var(--space-5); }
+  .msg {
+    max-width:72%; width:fit-content; padding:var(--space-2) var(--space-3);
+    border-radius:var(--radius-container); margin:var(--space-2) 0;
+    font:var(--type-body); white-space:pre-wrap; word-break:break-word;
+  }
+  .msg.customer { background:var(--color-surface); border:1px solid var(--color-border); border-top-left-radius:var(--space-1); }
+  .msg.ai { background:var(--color-action-soft); margin-left:auto; border-top-right-radius:var(--space-1); }
+  .msg.agent { background:var(--color-action); color:var(--color-on-action); margin-left:auto; border-top-right-radius:var(--space-1); }
+  .msg.system { margin:var(--space-3) auto; background:transparent; color:var(--color-text-muted); font:var(--type-caption); text-align:center; }
+  .msg .who { font:var(--type-caption); opacity:.75; margin-bottom:var(--space-1); }
+  #composer {
+    display:none; gap:var(--space-3); align-items:flex-end;
+    background:var(--color-surface); border-top:1px solid var(--color-border);
+    padding:var(--space-3) var(--space-5);
+  }
+  #composer textarea {
+    flex:1; resize:none; min-height:44px; max-height:120px;
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-control);
+    padding:var(--space-2) var(--space-3); background:var(--color-surface); font:var(--type-body);
+  }
+  #composer textarea:focus { border-color:var(--color-action); }
+  .composer-actions { display:flex; gap:var(--space-2); flex:none; }
+  .empty { padding:var(--space-10) var(--space-5); text-align:center; color:var(--color-text-muted); font:var(--type-small); }
+  .detail-empty { margin:auto; text-align:center; color:var(--color-text-muted); font:var(--type-small); padding:var(--space-6); }
+
+  /* 平板 768–1023：图标侧栏 + 两栏 */
+  @media (max-width:1023px) {
+    :root { --sidebar-w:56px; --queue-w:320px; }
+    .sidebar { padding:var(--space-4) var(--space-2); align-items:center; }
+    .sidebar .brand { font-size:0; }
+    .sidebar .brand::first-letter { font-size:20px; }
+    .sidebar .tenant, .nav-label, .sidebar .today,
+    .nav-item .nav-text, .user-box .who, .user-box .role { display:none; }
+    .nav-item { flex-direction:column; justify-content:center; gap:var(--space-1); height:48px; padding:0; }
+    .nav-item .count { margin:0; }
+    .user-actions { flex-direction:column; }
+    .user-actions .btn { padding:0 var(--space-1); }
+  }
+  /* 手机 <768：单栏主从导航 */
+  @media (max-width:767px) {
+    .shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+    .sidebar {
+      flex-direction:row; align-items:center; gap:var(--space-3);
+      padding:var(--space-2) var(--space-3); border-right:0;
+      border-bottom:1px solid var(--color-border); overflow:visible;
+    }
+    .sidebar .brand { font:600 var(--type-heading); padding:0; }
+    .sidebar .brand::first-letter { font-size:inherit; }
+    .sidebar .nav-queues, .sidebar .spacer, .sidebar .today { display:none; }
+    .sidebar .nav-tools { display:flex; gap:var(--space-1); }
+    .sidebar .nav-tools .nav-label { display:none; }
+    .sidebar .nav-tools .nav-item { width:auto; min-height:44px; padding:0 var(--space-3); flex-direction:row; }
+    .sidebar .nav-tools .nav-text { display:inline; white-space:nowrap; }
+    .sidebar .nav-tools .dot { display:none; }
+    .sidebar .nav-tools a.nav-item { display:none; }
+    .sidebar .nav-tools .count { display:none; }
+    .user-box { border-top:0; padding:0; margin-left:auto; }
+    .user-actions { flex-direction:row; }
+    .user-actions .btn { min-height:44px; }
+    .queue { border-right:0; }
+    .filters select, .filters .btn { height:44px; }
+    .detail { display:none; }
+    body.detail-open .queue { display:none; }
+    body.detail-open .detail { display:flex; }
+    body.detail-open .sidebar { display:none; }
+    body.detail-open .shell { grid-template-rows:minmax(0,1fr); }
+    #backBtn { display:inline-flex; min-height:44px; }
+    .msg { max-width:88%; }
+    #messages { padding:var(--space-3) var(--space-4); }
+    #composer { padding:var(--space-3) var(--space-4); }
+    .composer-actions .btn { min-height:44px; }
+    #loginView { margin:var(--space-6) var(--space-4) 0; padding:var(--space-6) var(--space-5); }
+  }
+  @media (max-width:1023px) {
+    .conv .conf { display:none; }
+    #composer { flex-wrap:wrap; }
+    #composer textarea { flex-basis:100%; }
+    .composer-actions { margin-left:auto; }
+  }
+
+  /* ===== 知识库视图（阶段1） ===== */
+  .knowledge { display:none; grid-column:2 / -1; min-height:0; overflow-y:auto; background:var(--color-canvas); padding:var(--space-5); }
+  body.kb-open .queue, body.kb-open .detail { display:none; }
+  body.kb-open .knowledge { display:block; }
+  .kb-head h2 { font:600 var(--type-title); margin:0; }
+  .kb-head .sub { font:var(--type-small); color:var(--color-text-muted); margin-top:var(--space-1); }
+  .kb-grid { display:grid; grid-template-columns:minmax(280px,380px) minmax(0,1fr); gap:var(--space-4); margin-top:var(--space-4); align-items:start; }
+  .panel { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-container); padding:var(--space-4); }
+  .panel h3 { font:600 var(--type-heading); margin:0 0 var(--space-3); }
+  .doc-row { display:block; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px solid var(--color-border); padding:var(--space-3) var(--space-2); min-height:44px; }
+  .doc-row:hover { background:var(--color-canvas); }
+  .doc-row.active { background:var(--color-action-soft); }
+  .doc-row .doc-title { font:500 var(--type-body); display:block; }
+  .doc-row .doc-meta { font:var(--type-caption); color:var(--color-text-muted); display:block; margin-top:var(--space-1); }
+  .field { margin-bottom:var(--space-3); }
+  .field label { display:block; font:500 var(--type-small); margin-bottom:var(--space-2); }
+  .field input, .field select, .field textarea { width:100%; border:1px solid var(--color-border-strong); border-radius:var(--radius-control); padding:var(--space-2) var(--space-3); background:var(--color-surface); font:var(--type-body); }
+  .field input, .field select { height:36px; }
+  .field textarea { resize:vertical; }
+  .field-row { display:flex; gap:var(--space-2); }
+  .field-row .field { flex:1; min-width:0; }
+  .chunk { border:1px solid var(--color-border); border-radius:var(--radius-container); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-2); background:var(--color-surface); }
+  .chunk .chunk-head { font:500 var(--type-small); display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .chunk .chunk-meta { font:var(--type-caption); color:var(--color-text-muted); margin-left:auto; }
+  .chunk .chunk-body { font:var(--type-small); color:var(--color-text-secondary); white-space:pre-wrap; margin-top:var(--space-2); }
+  .notice { border-radius:var(--radius-container); padding:var(--space-3) var(--space-4); font:var(--type-small); margin-bottom:var(--space-3); display:none; }
+  .notice.ok { background:var(--color-success-soft); color:var(--color-success); display:block; }
+  .notice.err { background:var(--color-danger-soft); color:var(--color-danger); display:block; }
+  /* AI 草稿条 */
+  #draftBox { display:none; background:var(--color-action-soft); border-top:1px solid var(--color-border); padding:var(--space-3) var(--space-5); font:var(--type-small); }
+  #draftBox .draft-meta { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; margin-bottom:var(--space-2); }
+  #draftBox .draft-text { white-space:pre-wrap; color:var(--color-text); }
+  #draftBox .draft-cites { color:var(--color-text-secondary); margin-top:var(--space-2); }
+  #draftBox .draft-actions { display:flex; gap:var(--space-2); margin-top:var(--space-3); }
+  @media (max-width:1023px) { .kb-grid { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:767px) {
+    .knowledge { grid-column:1 / -1; padding:var(--space-4); }
+    .field input, .field select { height:44px; }
+    #draftBox { padding:var(--space-3) var(--space-4); }
+    .draft-actions .btn { min-height:44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration:0ms !important; }
+    .btn:active { transform:none; }
+  }
+</style>
+</head>
+<body>
+
+<section id="loginView">
+  <div class="brand">UniServe</div>
+  <h1>商家登录</h1>
+  <label for="email">邮箱</label>
+  <input id="email" type="email" value="admin@demo.uniserve" autocomplete="username">
+  <label for="password">密码</label>
+  <input id="password" type="password" autocomplete="current-password" placeholder="本地演示密码见下方提示">
+  <button class="btn btn-primary btn-lg" id="loginBtn" onclick="login()">登录工作台</button>
+  <div class="error" id="loginError" role="alert"></div>
+  <div class="demo-hint">本地演示账号：admin@demo.uniserve / demo123456（上线部署必须修改或禁用演示账号）</div>
+</section>
+
+<main id="appView">
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">UniServe</div>
+        <div class="tenant" id="tenantName"></div>
+      </div>
+      <nav aria-label="队列" class="nav-queues">
+        <div class="nav-label">收件箱</div>
+        <button class="nav-item" data-status="" onclick="setStatusFilter('')">
+          <span class="dot dot-neutral"></span><span class="nav-text">全部会话</span>
+          <span class="count" id="countAll">-</span></button>
+        <button class="nav-item" data-status="waiting_human" onclick="setStatusFilter('waiting_human')">
+          <span class="dot dot-danger"></span><span class="nav-text">待人工</span>
+          <span class="count" id="countWaiting">-</span></button>
+        <button class="nav-item" data-status="pending" onclick="setStatusFilter('pending')">
+          <span class="dot dot-warning"></span><span class="nav-text">待处理</span>
+          <span class="count" id="countPending">-</span></button>
+        <button class="nav-item" data-status="ai_handling" onclick="setStatusFilter('ai_handling')">
+          <span class="dot dot-info"></span><span class="nav-text">AI 处理中</span>
+          <span class="count" id="countAi">-</span></button>
+        <button class="nav-item" data-status="resolved" onclick="setStatusFilter('resolved')">
+          <span class="dot dot-success"></span><span class="nav-text">已解决</span>
+          <span class="count" id="countResolved">-</span></button>
+      </nav>
+      <nav aria-label="工具" class="nav-tools">
+        <div class="nav-label">工具</div>
+        <button class="nav-item" id="navInbox" onclick="showView('inbox')">
+          <span class="dot dot-info"></span><span class="nav-text">收件箱</span></button>
+        <button class="nav-item" id="navKb" onclick="showView('kb')">
+          <span class="dot dot-neutral"></span><span class="nav-text">知识库</span>
+          <span class="count" id="countDocs">-</span></button>
+        <a class="nav-item" href="/widget" target="_blank" rel="noopener" style="text-decoration:none">
+          <span class="dot dot-success"></span><span class="nav-text">客服组件演示</span></a>
+      </nav>
+      <div class="spacer"></div>
+      <div class="today" id="todayLine"></div>
+      <div class="user-box">
+        <div class="who" id="userName"></div>
+        <div class="role" id="userRole"></div>
+        <div class="user-actions">
+          <button class="btn btn-ghost" id="themeBtn" onclick="toggleTheme()" aria-label="切换深色模式">深色</button>
+          <button class="btn btn-ghost" onclick="logout()">退出</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="queue" aria-label="会话队列">
+      <div class="queue-head">
+        <h2>会话队列</h2>
+        <div class="sub" id="queueSub"></div>
+        <div class="filters">
+          <select id="statusFilter" aria-label="按状态筛选" onchange="loadConversations()">
+            <option value="">全部状态</option>
+            <option value="waiting_human">待人工</option>
+            <option value="pending">待处理</option>
+            <option value="ai_handling">AI 处理中</option>
+            <option value="resolved">已解决</option>
+          </select>
+          <select id="channelFilter" aria-label="按渠道筛选" onchange="loadConversations()">
+            <option value="">全部渠道</option>
+            <option value="amazon">亚马逊</option>
+            <option value="tiktok">TikTok Shop</option>
+            <option value="web">独立站</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="email">邮件</option>
+          </select>
+          <button class="btn btn-secondary" onclick="refreshAll()">刷新</button>
+        </div>
+      </div>
+      <div id="convList"><div class="empty">加载中…</div></div>
+    </section>
+
+    <section class="detail" aria-label="会话详情">
+      <div class="detail-head" id="detailHead" style="display:none">
+        <div class="title-row">
+          <button class="btn btn-ghost" id="backBtn" onclick="closeDetail()">← 返回</button>
+          <div class="title" id="chatTitle"></div>
+          <span id="chatBadge"></span>
+        </div>
+        <div class="meta" id="chatMeta"></div>
+        <div id="summary"></div>
+      </div>
+      <div id="messages"><div class="detail-empty">从左侧队列选择一条会话查看详情</div></div>
+      <div id="draftBox" aria-live="polite"></div>
+      <div id="composer">
+        <textarea id="replyBody" rows="2" aria-label="人工回复内容"
+          placeholder="输入人工回复（将以客服身份发送给买家）…"></textarea>
+        <div class="composer-actions">
+          <button class="btn btn-secondary" id="draftBtn" onclick="aiDraft()">AI 拟回复</button>
+          <button class="btn btn-secondary" id="resolveBtn" onclick="resolveConv()">标记已解决</button>
+          <button class="btn btn-primary" id="sendBtn" onclick="sendReply()">发送回复</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="knowledge" aria-label="知识库管理">
+      <div class="kb-head">
+        <h2>知识库</h2>
+        <div class="sub">产品资料、政策与 FAQ 入库后，AI 回复只依据这里的内容并标注引用。</div>
+      </div>
+      <div class="kb-grid">
+        <div>
+          <div class="panel">
+            <h3>文档</h3>
+            <div id="docList"><div class="empty">加载中…</div></div>
+          </div>
+          <div class="panel" style="margin-top:var(--space-4)">
+            <h3>导入文档</h3>
+            <div class="notice" id="importNotice" role="status"></div>
+            <div class="field"><label for="impTitle">标题</label>
+              <input id="impTitle" placeholder="例如：新品说明书"></div>
+            <div class="field-row">
+              <div class="field"><label for="impType">类型</label>
+                <select id="impType">
+                  <option value="product">产品资料</option><option value="faq">FAQ</option>
+                  <option value="policy">政策</option><option value="shipping">物流</option>
+                  <option value="warranty">保修</option><option value="manual">说明书</option>
+                  <option value="other">其他</option>
+                </select></div>
+              <div class="field"><label for="impFormat">格式</label>
+                <select id="impFormat">
+                  <option value="markdown">Markdown</option>
+                  <option value="text">纯文本</option><option value="csv">CSV</option>
+                </select></div>
+            </div>
+            <div class="field"><label for="impContent">内容</label>
+              <textarea id="impContent" rows="7" placeholder="粘贴文档内容，同标题再次导入将生成新版本"></textarea></div>
+            <button class="btn btn-primary" id="importBtn" onclick="importDoc()">导入并切分入库</button>
+          </div>
+        </div>
+        <div>
+          <div class="panel">
+            <h3>检索测试</h3>
+            <div class="field-row">
+              <div class="field"><label for="searchQ">买家问题</label>
+                <input id="searchQ" placeholder="例如：Does the charger work with a MacBook Air?"></div>
+            </div>
+            <button class="btn btn-secondary" id="searchBtn" onclick="testSearch()">测试检索与问答</button>
+            <div id="searchResult" style="margin-top:var(--space-3)"></div>
+          </div>
+          <div class="panel" style="margin-top:var(--space-4)">
+            <h3 id="chunkTitle">文档片段</h3>
+            <div id="chunkList"><div class="empty">从左侧选择一份文档查看切分结果</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const STATUS_ZH = {waiting_human:"待人工", pending:"待处理", ai_handling:"AI 处理中", resolved:"已解决"};
+const CHANNEL_ZH = {amazon:"亚马逊", tiktok:"TikTok", web:"独立站", whatsapp:"WhatsApp", email:"邮件"};
+const WHO_ZH = {customer:"买家", ai:"AI 客服", agent:"人工客服", system:"系统"};
+let token = localStorage.getItem("uniserve_token") || "";
+let currentConvId = null;
+
+/* 主题：默认跟随系统，手动切换后记住（DESIGN.md §2 深色 token） */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("uniserve_theme", t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "浅色" : "深色";
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+applyTheme(localStorage.getItem("uniserve_theme") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+async function api(path, options = {}) {
+  const resp = await fetch(path, {
+    ...options,
+    headers: {"Content-Type":"application/json", "Authorization":"Bearer " + token, ...(options.headers||{})},
+  });
+  if (resp.status === 401) { logout(); throw new Error("登录已过期"); }
+  if (!resp.ok) throw new Error((await resp.json().catch(()=>({}))).detail || resp.statusText);
+  return resp.json();
+}
+
+async function login() {
+  const err = document.getElementById("loginError");
+  const btn = document.getElementById("loginBtn");
+  err.textContent = ""; btn.disabled = true;
+  try {
+    const resp = await fetch("/api/auth/login", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({email:document.getElementById("email").value,
+                            password:document.getElementById("password").value}),
+    });
+    if (!resp.ok) throw new Error("邮箱或密码不正确");
+    const data = await resp.json();
+    token = data.token;
+    localStorage.setItem("uniserve_token", token);
+    showApp(data.user);
+  } catch (e) { err.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+
+function logout() {
+  token = ""; currentConvId = null;
+  localStorage.removeItem("uniserve_token");
+  document.body.classList.remove("detail-open");
+  document.getElementById("appView").style.display = "none";
+  document.getElementById("loginView").style.display = "block";
+}
+
+async function showApp(user) {
+  if (!user) user = await api("/api/auth/me");
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("appView").style.display = "block";
+  document.getElementById("tenantName").textContent = user.tenant_name;
+  document.getElementById("userName").textContent = user.display_name;
+  document.getElementById("userRole").textContent = user.role;
+  refreshAll();
+  loadDocs().catch(() => {});
+}
+
+async function refreshAll() { await Promise.all([loadStats(), loadConversations()]); }
+
+/* 统计降级为侧栏队列计数 + 今日一行小字（DESIGN.md §5，禁止大统计卡） */
+async function loadStats() {
+  const [s, all] = await Promise.all([api("/api/stats"), api("/api/conversations")]);
+  const by = st => all.filter(c => c.status === st).length;
+  countAll.textContent = all.length;
+  countWaiting.textContent = s.waiting_human;
+  countPending.textContent = s.pending;
+  countAi.textContent = by("ai_handling");
+  countResolved.textContent = s.resolved;
+  todayLine.textContent = `今日会话 ${s.today_conversations} 条`;
+  syncNavActive();
+}
+
+function syncNavActive() {
+  document.querySelectorAll(".nav-item").forEach(el =>
+    el.classList.toggle("active", el.dataset.status === statusFilter.value));
+}
+function setStatusFilter(v) { statusFilter.value = v; loadConversations(); }
+
+function fmtTime(iso) {
+  const d = new Date(iso), now = new Date();
+  const hm = d.toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit", hour12:false});
+  if (d.toDateString() === now.toDateString()) return hm;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "昨日";
+  return `${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function badgeHtml(status) {
+  return `<span class="badge b-${status}"><span class="dot"></span>${STATUS_ZH[status] || status}</span>`;
+}
+
+async function loadConversations() {
+  syncNavActive();
+  const q = new URLSearchParams();
+  if (statusFilter.value) q.set("status", statusFilter.value);
+  if (channelFilter.value) q.set("channel", channelFilter.value);
+  const list = await api("/api/conversations?" + q);
+  queueSub.textContent = `共 ${list.length} 条`;
+  convList.innerHTML = list.length ? "" : '<div class="empty">没有符合条件的会话</div>';
+  for (const c of list) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "conv" + (c.id === currentConvId ? " active" : "") +
+                    (c.status === "waiting_human" ? " urgent" : "");
+    btn.innerHTML = `
+      <span class="row1"><span class="name"></span><span class="time">${fmtTime(c.updated_at)}</span></span>
+      <span class="subject"></span>
+      <span class="last"></span>
+      <span class="meta">${badgeHtml(c.status)}
+        <span>${CHANNEL_ZH[c.channel_kind] || c.channel_kind} · ${c.language.toUpperCase()}</span>
+        ${c.ai_confidence != null ? `<span class="conf">AI 置信度 ${Math.round(c.ai_confidence*100)}%</span>` : ""}</span>`;
+    btn.querySelector(".name").textContent = c.customer_name;
+    btn.querySelector(".subject").textContent = c.subject;
+    btn.querySelector(".last").textContent = c.last_message;
+    btn.onclick = () => openConversation(c.id);
+    convList.appendChild(btn);
+  }
+}
+
+async function openConversation(id) {
+  currentConvId = id;
+  const c = await api("/api/conversations/" + id);
+  detailHead.style.display = "block";
+  chatTitle.textContent = `${c.customer_name} — ${c.subject}`;
+  chatBadge.innerHTML = badgeHtml(c.status);
+  chatMeta.innerHTML = `${CHANNEL_ZH[c.channel_kind] || c.channel_kind}` +
+    (c.order_no ? ` · 订单 <span class="mono">${c.order_no}</span>` : "");
+  if (c.summary_zh) {
+    summary.style.display = "block";
+    summary.innerHTML = '<span class="summary-label">AI 摘要</span>　';
+    summary.appendChild(document.createTextNode(c.summary_zh));
+  } else summary.style.display = "none";
+  messages.innerHTML = "";
+  for (const m of c.messages) {
+    const div = document.createElement("div");
+    div.className = "msg " + m.sender;
+    if (m.sender !== "system") {
+      div.innerHTML = `<div class="who">${WHO_ZH[m.sender] || m.sender} · ${fmtTime(m.created_at)}</div>`;
+    }
+    div.appendChild(document.createTextNode(m.body));
+    messages.appendChild(div);
+  }
+  messages.scrollTop = messages.scrollHeight;
+  composer.style.display = "flex";
+  document.body.classList.add("detail-open");
+  loadConversations();
+}
+function closeDetail() { document.body.classList.remove("detail-open"); }
+
+async function sendReply() {
+  const body = replyBody.value.trim();
+  if (!body || !currentConvId || sendBtn.disabled) return;
+  sendBtn.disabled = true;
+  try {
+    await api(`/api/conversations/${currentConvId}/reply`,
+              {method:"POST", body: JSON.stringify({body})});
+    replyBody.value = "";
+    await openConversation(currentConvId);
+    loadStats();
+  } finally { sendBtn.disabled = false; }
+}
+
+async function resolveConv() {
+  if (!currentConvId || resolveBtn.disabled) return;
+  resolveBtn.disabled = true;
+  try {
+    await api(`/api/conversations/${currentConvId}/resolve`, {method:"POST"});
+    await openConversation(currentConvId);
+    loadStats();
+  } finally { resolveBtn.disabled = false; }
+}
+
+
+/* ===== 知识库视图与 AI 草稿（阶段1） ===== */
+function showView(view) {
+  document.body.classList.toggle("kb-open", view === "kb");
+  document.body.classList.remove("detail-open");
+  navInbox.classList.toggle("active", view === "inbox");
+  navKb.classList.toggle("active", view === "kb");
+  if (view === "kb") loadDocs();
+}
+async function loadDocs() {
+  const docs = await api("/api/knowledge/docs");
+  countDocs.textContent = docs.length;
+  docList.innerHTML = docs.length ? "" : '<div class="empty">还没有文档，先在下方导入一份</div>';
+  for (const d of docs) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "doc-row";
+    btn.innerHTML = '<span class="doc-title"></span><span class="doc-meta"></span>';
+    btn.querySelector(".doc-title").textContent = d.title;
+    const typeLabel = {product:"产品资料",faq:"FAQ",policy:"政策",shipping:"物流",
+      warranty:"保修",manual:"说明书",other:"其他"}[d.source_type] || d.source_type;
+    btn.querySelector(".doc-meta").textContent =
+      `${typeLabel} · v${d.version} · ${d.chunk_count} 个片段`;
+    btn.onclick = () => loadChunks(d.id, btn);
+    docList.appendChild(btn);
+  }
+}
+async function loadChunks(docId, btn) {
+  document.querySelectorAll(".doc-row").forEach(el => el.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  const data = await api(`/api/knowledge/docs/${docId}/chunks`);
+  chunkTitle.textContent = `文档片段 · ${data.doc.title}`;
+  chunkList.innerHTML = "";
+  for (const c of data.chunks) {
+    const div = document.createElement("div");
+    div.className = "chunk";
+    div.innerHTML = `<div class="chunk-head"><span></span>
+      <span class="chunk-meta">#${c.chunk_index + 1} · ${c.language.toUpperCase()} · ${c.token_count} tokens</span></div>
+      <div class="chunk-body"></div>`;
+    div.querySelector(".chunk-head span").textContent = c.heading || "（无标题）";
+    div.querySelector(".chunk-body").textContent = c.content;
+    chunkList.appendChild(div);
+  }
+}
+async function importDoc() {
+  const notice = document.getElementById("importNotice");
+  notice.className = "notice";
+  if (!impTitle.value.trim() || !impContent.value.trim()) {
+    notice.textContent = "标题和内容不能为空"; notice.classList.add("err"); return;
+  }
+  importBtn.disabled = true;
+  try {
+    const doc = await api("/api/knowledge/import", {method:"POST", body: JSON.stringify({
+      title: impTitle.value.trim(), content: impContent.value,
+      source_type: impType.value, format: impFormat.value})});
+    notice.textContent = `已导入「${doc.title}」v${doc.version}，切分 ${doc.chunk_count} 个片段`;
+    notice.classList.add("ok");
+    impContent.value = "";
+    loadDocs();
+  } catch (e) { notice.textContent = e.message; notice.classList.add("err"); }
+  finally { importBtn.disabled = false; }
+}
+function citeText(citations) {
+  return citations.map(c => `[${c.index}] ${c.doc_title}${c.heading ? " / " + c.heading : ""}`).join("；");
+}
+async function testSearch() {
+  const q = searchQ.value.trim();
+  if (!q) return;
+  searchBtn.disabled = true;
+  searchResult.innerHTML = '<div class="empty">检索中…</div>';
+  try {
+    const [search, qa] = await Promise.all([
+      api("/api/knowledge/search", {method:"POST", body: JSON.stringify({query:q, top_k:5})}),
+      api("/api/qa/ask", {method:"POST", body: JSON.stringify({question:q})}),
+    ]);
+    searchResult.innerHTML = "";
+    const ans = document.createElement("div");
+    ans.className = "chunk";
+    ans.innerHTML = `<div class="chunk-head"><span>AI 回复草稿</span>
+      <span class="chunk-meta">置信度 ${Math.round(qa.confidence*100)}%${qa.needs_human ? " · 需转人工" : ""}</span></div>
+      <div class="chunk-body"></div>
+      <div class="chunk-body"></div>`;
+    ans.querySelectorAll(".chunk-body")[0].textContent = qa.answer;
+    ans.querySelectorAll(".chunk-body")[1].textContent =
+      qa.citations.length ? "引用：" + citeText(qa.citations) : "无引用（已拒答转人工）";
+    searchResult.appendChild(ans);
+    for (const r of search.results) {
+      const div = document.createElement("div");
+      div.className = "chunk";
+      div.innerHTML = `<div class="chunk-head"><span></span>
+        <span class="chunk-meta">融合分 ${r.score} · BM25 ${r.bm25} · 向量 ${r.cosine}</span></div>
+        <div class="chunk-body"></div>`;
+      div.querySelector(".chunk-head span").textContent = `${r.doc_title} / ${r.heading}`;
+      div.querySelector(".chunk-body").textContent = r.content;
+      searchResult.appendChild(div);
+    }
+    if (!search.results.length)
+      searchResult.innerHTML = '<div class="empty">没有检索到相关片段，AI 将拒答并转人工</div>';
+  } catch (e) {
+    searchResult.innerHTML = `<div class="empty">检索失败：${e.message}</div>`;
+  } finally { searchBtn.disabled = false; }
+}
+let lastDraft = "";
+async function aiDraft() {
+  if (!currentConvId || draftBtn.disabled) return;
+  draftBtn.disabled = true;
+  draftBox.style.display = "block";
+  draftBox.textContent = "AI 正在检索知识库拟回复…";
+  try {
+    const qa = await api(`/api/conversations/${currentConvId}/ai-draft`, {method:"POST"});
+    lastDraft = qa.answer;
+    draftBox.innerHTML = `
+      <div class="draft-meta"><strong>AI 草稿</strong>
+        <span class="badge ${qa.needs_human ? "b-waiting_human" : "b-ai_handling"}">
+          <span class="dot"></span>${qa.needs_human ? "建议转人工" : "可直接发送"}</span>
+        <span>置信度 ${Math.round(qa.confidence*100)}%</span>
+        ${qa.reason ? `<span>${qa.reason}</span>` : ""}</div>
+      <div class="draft-text"></div>
+      <div class="draft-cites"></div>
+      <div class="draft-actions">
+        <button class="btn btn-primary" onclick="useDraft()">填入输入框</button>
+        <button class="btn btn-ghost" onclick="draftBox.style.display='none'">关闭草稿</button>
+      </div>`;
+    draftBox.querySelector(".draft-text").textContent = qa.answer;
+    draftBox.querySelector(".draft-cites").textContent =
+      qa.citations.length ? "引用：" + citeText(qa.citations) : "无引用依据";
+  } catch (e) {
+    draftBox.textContent = "生成草稿失败：" + e.message;
+  } finally { draftBtn.disabled = false; }
+}
+function useDraft() {
+  replyBody.value = lastDraft;
+  replyBody.focus();
+}
+
+if (token) showApp().catch(() => logout());
+document.getElementById("password").addEventListener("keydown", e => {
+  if (e.key === "Enter") login();
+});
+</script>
+</body>
+</html>

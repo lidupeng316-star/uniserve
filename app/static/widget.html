@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniServe 网页客服组件演示</title>
+<style>
+  /* 与工作台同一套 DESIGN.md token（买家视角演示页） */
+  :root {
+    --color-canvas:#F7F8FA; --color-surface:#FFFFFF; --color-surface-sunken:#EEF2F7;
+    --color-text:#1A2332; --color-text-secondary:#475569; --color-text-muted:#64748B;
+    --color-border:#E2E8F0; --color-border-strong:#CBD5E1;
+    --color-action:#175CD3; --color-action-hover:#0F4DB0; --color-on-action:#FFFFFF;
+    --color-action-soft:#EFF6FF; --color-focus:#175CD3; --color-brand:#0F2A4A;
+    --color-danger:#B42318; --color-danger-soft:#FEF3F2;
+    --color-warning:#B54708; --color-warning-soft:#FFFAEB;
+    --font-ui:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Helvetica Neue",Arial,"DejaVu Sans",sans-serif;
+    --type-title:20px/28px; --type-heading:16px/24px; --type-body:14px/22px;
+    --type-small:13px/20px; --type-caption:12px/18px;
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px;
+    --radius-control:8px; --radius-badge:6px; --radius-container:12px; --radius-pill:999px;
+    --shadow-dialog:0 12px 32px rgb(16 24 40 / .16);
+    --motion-press:90ms; --motion-micro:120ms; --ease-standard:cubic-bezier(.2,0,0,1);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--font-ui); font:var(--type-body);
+    background:var(--color-canvas); color:var(--color-text); font-variant-numeric:tabular-nums; }
+  button, textarea { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+  .page { max-width:880px; margin:0 auto; padding:var(--space-6) var(--space-4); }
+  .store h1 { font:600 var(--type-title); margin:0; }
+  .store p { color:var(--color-text-secondary); font:var(--type-small); margin:var(--space-2) 0 0; }
+  .products { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-3); margin-top:var(--space-5); }
+  .product { background:var(--color-surface); border:1px solid var(--color-border);
+    border-radius:var(--radius-container); padding:var(--space-4); }
+  .product .name { font-weight:600; }
+  .product .price { color:var(--color-text-secondary); font:var(--type-small); margin-top:var(--space-1); }
+  .chat {
+    margin-top:var(--space-5); background:var(--color-surface);
+    border:1px solid var(--color-border); border-radius:var(--radius-container);
+    box-shadow:var(--shadow-dialog); display:flex; flex-direction:column; overflow:hidden;
+  }
+  .chat-head { background:var(--color-brand); color:#FFFFFF; padding:var(--space-4) var(--space-5); }
+  .chat-head .title { font:600 var(--type-heading); }
+  .chat-head .sub { font:var(--type-caption); opacity:.85; margin-top:var(--space-1); }
+  #messages { padding:var(--space-4) var(--space-5); min-height:320px; max-height:52dvh; overflow-y:auto; }
+  .msg { max-width:80%; width:fit-content; padding:var(--space-2) var(--space-3);
+    border-radius:var(--radius-container); margin:var(--space-2) 0; white-space:pre-wrap; word-break:break-word; }
+  .msg.buyer { background:var(--color-action); color:var(--color-on-action); margin-left:auto; border-top-right-radius:var(--space-1); }
+  .msg.ai { background:var(--color-action-soft); border-top-left-radius:var(--space-1); }
+  .msg .who { font:var(--type-caption); opacity:.75; margin-bottom:var(--space-1); }
+  .msg .cites { font:var(--type-caption); color:var(--color-text-secondary); margin-top:var(--space-2); }
+  .msg .handoff { display:inline-flex; align-items:center; gap:var(--space-1); margin-top:var(--space-2);
+    background:var(--color-warning-soft); color:var(--color-warning);
+    font:500 var(--type-caption); border-radius:var(--radius-badge); padding:2px var(--space-2); }
+  .quick { display:flex; gap:var(--space-2); flex-wrap:wrap; padding:0 var(--space-5) var(--space-3); }
+  .chip { height:36px; padding:0 var(--space-3); border-radius:var(--radius-pill);
+    border:1px solid var(--color-border-strong); background:var(--color-surface);
+    font:var(--type-small); cursor:pointer; }
+  .chip:hover { background:var(--color-surface-sunken); }
+  .composer { display:flex; gap:var(--space-3); padding:var(--space-3) var(--space-5);
+    border-top:1px solid var(--color-border); align-items:flex-end; }
+  .composer textarea { flex:1; resize:none; min-height:44px; max-height:120px;
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-control);
+    padding:var(--space-2) var(--space-3); font:var(--type-body); }
+  .composer textarea:focus { border-color:var(--color-action); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; height:44px;
+    padding:0 var(--space-5); border-radius:var(--radius-control); border:1px solid transparent;
+    background:var(--color-action); color:var(--color-on-action); font:500 var(--type-body); cursor:pointer;
+    transition:background-color var(--motion-micro) var(--ease-standard), transform var(--motion-press) var(--ease-standard); }
+  .btn:hover:not([disabled]) { background:var(--color-action-hover); }
+  .btn:active { transform:scale(.98); }
+  .btn[disabled] { opacity:.55; cursor:default; }
+  @media (max-width:767px) {
+    .products { grid-template-columns:1fr; }
+    .msg { max-width:90%; }
+    #messages { padding:var(--space-3) var(--space-4); }
+    .composer { padding:var(--space-3) var(--space-4); }
+    .quick { padding:0 var(--space-4) var(--space-3); }
+    .chip { min-height:44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration:0ms !important; }
+    .btn:active { transform:none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="store">
+    <h1>示例店铺 · 深圳 3C 配件</h1>
+    <p>网页客服组件演示（买家视角）：用英文、中文或西语提问，AI 依据商家知识库回复并标注引用；答不上来会转人工。</p>
+  </div>
+  <div class="products">
+    <div class="product"><div class="name">Magnetic Power Bank 10000mAh</div><div class="price">USD 29.99</div></div>
+    <div class="product"><div class="name">GaN Charger 65W</div><div class="price">USD 25.99</div></div>
+    <div class="product"><div class="name">Braided USB-C Cable 2m</div><div class="price">USD 12.99</div></div>
+  </div>
+
+  <section class="chat" aria-label="客服对话">
+    <div class="chat-head">
+      <div class="title">客服助手</div>
+      <div class="sub">通常几秒内回复 · 复杂问题转人工</div>
+    </div>
+    <div id="messages" aria-live="polite"></div>
+    <div class="quick">
+      <button class="chip" onclick="quickAsk(this)">Does the power bank work with iPhone 15?</button>
+      <button class="chip" onclick="quickAsk(this)">充电器能充 MacBook Air 吗？</button>
+      <button class="chip" onclick="quickAsk(this)">¿Cuánto tarda el envío a Bogotá?</button>
+    </div>
+    <div class="composer">
+      <textarea id="question" rows="2" aria-label="输入问题" placeholder="Type your question…"></textarea>
+      <button class="btn" id="askBtn" onclick="ask()">发送问题</button>
+    </div>
+  </section>
+</div>
+
+<script>
+const messages = document.getElementById("messages");
+function addMsg(kind, who, text, extraHtml) {
+  const div = document.createElement("div");
+  div.className = "msg " + kind;
+  div.innerHTML = `<div class="who">${who}</div>`;
+  div.appendChild(document.createTextNode(text));
+  if (extraHtml) {
+    const extra = document.createElement("div");
+    extra.innerHTML = extraHtml;
+    div.appendChild(extra);
+  }
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  return div;
+}
+addMsg("ai", "AI 客服", "Hi! Ask me about product specs, shipping, returns or warranty — in English, 中文 or Español.");
+
+function quickAsk(btn) {
+  document.getElementById("question").value = btn.textContent.trim();
+  ask();
+}
+async function ask() {
+  const input = document.getElementById("question");
+  const btn = document.getElementById("askBtn");
+  const q = input.value.trim();
+  if (!q || btn.disabled) return;
+  addMsg("buyer", "买家", q);
+  input.value = "";
+  btn.disabled = true;
+  const pending = addMsg("ai", "AI 客服", "正在检索知识库…");
+  try {
+    const resp = await fetch("/api/widget/ask", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: q}),
+    });
+    if (!resp.ok) throw new Error("请求失败，请稍后重试");
+    const data = await resp.json();
+    pending.remove();
+    let extra = "";
+    if (data.citations && data.citations.length) {
+      extra += `<div class="cites">引用：${data.citations.map(c =>
+        `[${c.index}] ${c.doc_title}`).join("；")}</div>`;
+    }
+    if (data.needs_human) {
+      extra += `<div><span class="handoff">已转人工客服跟进</span></div>`;
+    }
+    addMsg("ai", "AI 客服", data.answer, extra);
+  } catch (e) {
+    pending.remove();
+    addMsg("ai", "AI 客服", e.message);
+  } finally { btn.disabled = false; }
+}
+document.getElementById("question").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); }
+});
+</script>
+</body>
+</html>

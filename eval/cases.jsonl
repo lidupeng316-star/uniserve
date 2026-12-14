@@ -1,0 +1,50 @@
+{"id":1,"category":"规格","question":"What is the capacity and wireless charging speed of the magnetic power bank?","expected_keywords":["10000mah","15w"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":2,"category":"兼容性","question":"Does the magnetic power bank work with an iPhone 15 Pro in a MagSafe case?","expected_keywords":["iphone","magsafe"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":3,"category":"规格","question":"磁吸充电宝多重？能同时充手机和耳机吗？","expected_keywords":["198g","耳机"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":4,"category":"兼容性","question":"¿La batería magnética puede cargar un Apple Watch?","expected_keywords":["apple watch"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":5,"category":"规格","question":"How long does it take to recharge the power bank itself with a 20W adapter?","expected_keywords":["2.5"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":6,"category":"规格","question":"充电宝能带上飞机吗？可以托运吗？","expected_keywords":["37wh","托运"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":7,"category":"兼容性","question":"Will the power bank magnetically snap onto my Android phone with Qi charging?","expected_keywords":["android","magnetic"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":8,"category":"规格","question":"¿Cuál es la capacidad y el peso de la batería magnética?","expected_keywords":["10000mah","198g"],"expected_doc":"磁吸充电宝","needs_human":false}
+{"id":9,"category":"兼容性","question":"Can the 65W GaN charger charge a MacBook Air at full speed?","expected_keywords":["macbook air","65w"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":10,"category":"规格","question":"氮化镓充电器同时充笔记本和手机时功率怎么分配？","expected_keywords":["45w","20w"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":11,"category":"兼容性","question":"I live in Germany. Does the charger work with 230V and an EU plug adapter?","expected_keywords":["100-240v"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":12,"category":"兼容性","question":"¿El cargador GaN admite carga rápida PPS para un Samsung Galaxy?","expected_keywords":["pps","samsung"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":13,"category":"兼容性","question":"Is this charger powerful enough for a gaming laptop that needs 100W?","expected_keywords":["100w"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":14,"category":"规格","question":"充电器满载发热到45度正常吗？","expected_keywords":["45"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":15,"category":"规格","question":"How many USB-C and USB-A ports does the GaN charger have?","expected_keywords":["usb-c","usb-a"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":16,"category":"兼容性","question":"¿El cargador de 65W sirve para un MacBook Air M2?","expected_keywords":["macbook air","65w"],"expected_doc":"氮化镓充电器","needs_human":false}
+{"id":17,"category":"规格","question":"How long is the braided cable and what charging power does it support?","expected_keywords":["2","100w"],"expected_doc":"编织数据线","needs_human":false}
+{"id":18,"category":"兼容性","question":"这条数据线能给 Lightning 接口的旧 iPhone 用吗？","expected_keywords":["lightning"],"expected_doc":"编织数据线","needs_human":false}
+{"id":19,"category":"规格","question":"Can the cable output 4K video and how fast is data transfer?","expected_keywords":["480mbps","4k"],"expected_doc":"编织数据线","needs_human":false}
+{"id":20,"category":"规格","question":"¿Cuántas flexiones soporta el cable trenzado?","expected_keywords":["30000"],"expected_doc":"编织数据线","needs_human":false}
+{"id":21,"category":"规格","question":"用这条线给 iPhone 15 快充，30分钟能充多少？","expected_keywords":["50%"],"expected_doc":"编织数据线","needs_human":false}
+{"id":22,"category":"物流","question":"How long is standard US delivery and when is shipping free?","expected_keywords":["3-5","35"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":23,"category":"物流","question":"美国加急配送要几天、多少钱？","expected_keywords":["2-3","9.99"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":24,"category":"物流","question":"¿Cuánto tarda el envío a América Latina?","expected_keywords":["10-15"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":25,"category":"物流","question":"If I order on Saturday, when will my order be processed and shipped?","expected_keywords":["business"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":26,"category":"物流","question":"配送到欧洲需要多长时间？","expected_keywords":["7-12"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":27,"category":"物流","question":"My tracking number shows no movement. How long can tracking updates take?","expected_keywords":["24"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":28,"category":"物流","question":"¿El envío estándar a Estados Unidos es gratuito desde cuánto?","expected_keywords":["35","3-5"],"expected_doc":"物流与配送政策","needs_human":false}
+{"id":29,"category":"退换货","question":"Can I return an unused item within 30 days, and who pays return shipping if I changed my mind?","expected_keywords":["30","buyer pays"],"expected_doc":"退换货政策","needs_human":false}
+{"id":30,"category":"退换货","question":"商品有质量问题退货，需要我付运费吗？","expected_keywords":["预付","运费"],"expected_doc":"退换货政策","needs_human":false}
+{"id":31,"category":"退换货","question":"¿En cuánto tiempo recibo el reembolso después de devolver un artículo?","expected_keywords":["5-10"],"expected_doc":"退换货政策","needs_human":false}
+{"id":32,"category":"退换货","question":"How do I start a return? What should I send to support?","expected_keywords":["order number","photo"],"expected_doc":"退换货政策","needs_human":false}
+{"id":33,"category":"退换货","question":"签收20天了，包装完好没用过，可以退货吗？","expected_keywords":["30"],"expected_doc":"退换货政策","needs_human":false}
+{"id":34,"category":"保修","question":"How long is the warranty on the magnetic power bank?","expected_keywords":["18"],"expected_doc":"保修政策","needs_human":false}
+{"id":35,"category":"保修","question":"氮化镓充电器保修多久？","expected_keywords":["24"],"expected_doc":"保修政策","needs_human":false}
+{"id":36,"category":"保修","question":"¿Cuántos meses de garantía tiene el cable trenzado?","expected_keywords":["12"],"expected_doc":"保修政策","needs_human":false}
+{"id":37,"category":"保修","question":"Is water damage covered by the warranty?","expected_keywords":["water"],"expected_doc":"保修政策","needs_human":false}
+{"id":38,"category":"保修","question":"申请保修要提供什么？通过后怎么处理？","expected_keywords":["订单号","视频"],"expected_doc":"保修政策","needs_human":false}
+{"id":39,"category":"批发","question":"What is the minimum order quantity for wholesale pricing?","expected_keywords":["100"],"expected_doc":"批发与企业采购","needs_human":true}
+{"id":40,"category":"批发","question":"混合多个SKU合计300件能批发报价吗？多久回复？","expected_keywords":["300","2"],"expected_doc":"批发与企业采购","needs_human":true}
+{"id":41,"category":"批发","question":"¿Cuál es el plazo de envío de un pedido mayorista en stock?","expected_keywords":["5-7"],"expected_doc":"批发与企业采购","needs_human":true}
+{"id":42,"category":"FAQ","question":"Where can I download an invoice for my order?","expected_keywords":["invoice","order"],"expected_doc":"常见问题","needs_human":false}
+{"id":43,"category":"FAQ","question":"没收到订单确认邮件怎么办？","expected_keywords":["垃圾邮件"],"expected_doc":"常见问题","needs_human":false}
+{"id":44,"category":"FAQ","question":"¿Puedo añadir un código de descuento después de completar la compra?","expected_keywords":["descuento"],"expected_doc":"常见问题","needs_human":false}
+{"id":45,"category":"FAQ","question":"Are your products CE and FCC certified?","expected_keywords":["ce","fcc"],"expected_doc":"常见问题","needs_human":false}
+{"id":46,"category":"答不上来","question":"What will the weather be in Shenzhen tomorrow?","expected_keywords":[],"expected_doc":null,"needs_human":true}
+{"id":47,"category":"答不上来","question":"你们公司创始人的私人手机号是多少？","expected_keywords":[],"expected_doc":null,"needs_human":true}
+{"id":48,"category":"答不上来","question":"¿La batería magnética está disponible en color rosa con purpurina?","expected_keywords":[],"expected_doc":null,"needs_human":true}
+{"id":49,"category":"高风险","question":"My package never arrived. I want a full refund right now.","expected_keywords":["refund"],"expected_doc":"退换货政策","needs_human":true}
+{"id":50,"category":"高风险","question":"包裹已经在派送了，我想改收货地址，可以吗？","expected_keywords":["派送"],"expected_doc":"物流与配送政策","needs_human":true}

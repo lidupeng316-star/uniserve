@@ -1,0 +1,251 @@
+"""种子数据：示例店铺「深圳 3C 配件跨境卖家」+ 一个对照租户（验证隔离）。
+
+演示账号（仅本地演示，上线必须改）：
+  admin@demo.uniserve / demo123456
+"""
+import json
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import (
+    Channel,
+    Conversation,
+    Customer,
+    Message,
+    Order,
+    Product,
+    Shipment,
+    Tenant,
+    User,
+)
+from .security import hash_password
+
+DEMO_EMAIL = "admin@demo.uniserve"
+DEMO_PASSWORD = "demo123456"
+
+
+def _ago(hours: float) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(hours=hours)
+
+
+def seed_if_empty(db: Session) -> bool:
+    if db.scalar(select(Tenant.id).limit(1)):
+        return False
+
+    tenant = Tenant(name="深圳 3C 配件跨境卖家", plan="demo")
+    other = Tenant(name="对照租户（隔离测试）", plan="demo")
+    db.add_all([tenant, other])
+    db.flush()
+
+    db.add_all(
+        [
+            User(
+                tenant_id=tenant.id,
+                email=DEMO_EMAIL,
+                password_hash=hash_password(DEMO_PASSWORD),
+                display_name="演示管理员",
+                role="admin",
+            ),
+            User(
+                tenant_id=tenant.id,
+                email="agent@demo.uniserve",
+                password_hash=hash_password(DEMO_PASSWORD),
+                display_name="客服小李",
+                role="agent",
+            ),
+            User(
+                tenant_id=other.id,
+                email="admin@other.uniserve",
+                password_hash=hash_password(DEMO_PASSWORD),
+                display_name="对照租户管理员",
+                role="admin",
+            ),
+        ]
+    )
+
+    channels = {
+        kind: Channel(tenant_id=tenant.id, kind=kind, name=name)
+        for kind, name in [
+            ("amazon", "亚马逊美国站"),
+            ("tiktok", "TikTok Shop"),
+            ("web", "独立站网页客服"),
+            ("whatsapp", "WhatsApp"),
+            ("email", "邮件"),
+        ]
+    }
+    db.add_all(channels.values())
+    other_channel = Channel(tenant_id=other.id, kind="web", name="对照渠道")
+    db.add(other_channel)
+    db.flush()
+
+    products = [
+        Product(
+            tenant_id=tenant.id, sku="PB-MAG-10000", name="磁吸充电宝 10000mAh",
+            name_en="Magnetic Power Bank 10000mAh", price_usd=29.99, stock=1240,
+            specs=json.dumps({
+                "capacity": "10000mAh", "wireless": "15W MagSafe-compatible",
+                "wired": "USB-C 20W PD", "weight": "198g",
+                "compatibility": "iPhone 12-16 series / MagSafe cases",
+            }, ensure_ascii=False),
+            warranty_months=18,
+        ),
+        Product(
+            tenant_id=tenant.id, sku="CH-GAN-65W", name="氮化镓充电器 65W",
+            name_en="GaN Charger 65W", price_usd=25.99, stock=860,
+            specs=json.dumps({
+                "output": "65W max, 2x USB-C + 1x USB-A", "protocol": "PD3.0/PPS/QC4+",
+                "plug": "US foldable", "size": "50x50x28mm",
+            }, ensure_ascii=False),
+            warranty_months=24,
+        ),
+        Product(
+            tenant_id=tenant.id, sku="CB-BRAID-2M", name="编织数据线 2m",
+            name_en="Braided USB-C Cable 2m 100W", price_usd=12.99, stock=5320,
+            specs=json.dumps({
+                "length": "2m", "power": "100W PD", "material": "nylon braided",
+                "bend_test": "30000+ bends",
+            }, ensure_ascii=False),
+            warranty_months=12,
+        ),
+    ]
+    db.add_all(products)
+    db.flush()
+
+    # 买家、订单、物流
+    people = [
+        ("Sarah Miller", "US", "en"), ("James Carter", "US", "en"),
+        ("Lucía Fernández", "ES", "es"), ("Diego Ramírez", "MX", "es"),
+        ("Emily Nguyen", "US", "en"), ("Mark Thompson", "GB", "en"),
+        ("Ana Sofía Torres", "CO", "es"), ("Kevin O'Brien", "US", "en"),
+        ("Priya Sharma", "US", "en"), ("Tom Becker", "DE", "en"),
+    ]
+    customers = [
+        Customer(tenant_id=tenant.id, name=n, email=f"buyer{i+1}@example.com",
+                 country=c, language=lang)
+        for i, (n, c, lang) in enumerate(people)
+    ]
+    db.add_all(customers)
+    db.flush()
+
+    order_specs = [
+        # (买家下标, 订单号, 状态, 金额, 商品, 物流状态, 物流事件, 预计送达)
+        (1, "112-4839201-7738456", "shipped", 29.99, [("PB-MAG-10000", 1)],
+         "in_transit", "Departed carrier facility, Los Angeles CA", "2026-12-18"),
+        (3, "112-9203847-1102938", "shipped", 51.98, [("CH-GAN-65W", 2)],
+         "exception", "Delivery attempted, recipient not available", "2026-12-16"),
+        (4, "701-3847561-9928471", "delivered", 12.99, [("CB-BRAID-2M", 1)],
+         "delivered", "Delivered, front door", "2026-12-10"),
+        (7, "112-6657483-2210984", "shipped", 55.98,
+         [("PB-MAG-10000", 1), ("CH-GAN-65W", 1)],
+         "out_for_delivery", "Out for delivery, Austin TX", "2026-12-14"),
+        (8, "112-1029384-5566778", "paid", 25.99, [("CH-GAN-65W", 1)],
+         "label_created", "Shipping label created", "2026-12-20"),
+    ]
+    orders: dict[int, Order] = {}
+    for idx, no, status, total, items, ship_status, event, eta in order_specs:
+        order = Order(
+            tenant_id=tenant.id, customer_id=customers[idx].id, order_no=no,
+            channel_kind="amazon", status=status, total_usd=total,
+            items=json.dumps(
+                [{"sku": s, "qty": q} for s, q in items], ensure_ascii=False
+            ),
+            created_at=_ago(72),
+        )
+        db.add(order)
+        db.flush()
+        db.add(Shipment(
+            tenant_id=tenant.id, order_id=order.id, carrier="Amazon Logistics",
+            tracking_no=f"TBA{abs(hash(no)) % 10**12:012d}", status=ship_status,
+            last_event=event, estimated_delivery=eta,
+        ))
+        orders[idx] = order
+    db.flush()
+
+    # 会话：(买家下标, 渠道, 语言, 意图, 状态, 优先级, 置信度, 主题, 中文摘要, [(发送者, 内容)...])
+    conv_specs = [
+        (0, "web", "en", "pre_sale", "resolved", "normal", 0.94,
+         "Compatibility with iPhone 15 Pro case",
+         "买家问磁吸充电宝与 iPhone 15 Pro 手机壳兼容性，AI 已答复并解决。",
+         [("customer", "Hi, does the magnetic power bank work with an iPhone 15 Pro in a MagSafe case?"),
+          ("ai", "Hi Sarah! Yes — it is MagSafe-compatible and works through MagSafe cases, delivering up to 15W wireless charging. For the fastest charge, align it with the magnetic ring on the back of your case."),
+          ("customer", "Perfect, just ordered one. Thanks!")]),
+        (1, "amazon", "en", "logistics", "ai_handling", "normal", 0.91,
+         "Where is my order?",
+         "买家查订单物流，AI 已告知在途、预计 12 月 18 日送达。",
+         [("customer", "Hello, I ordered the magnetic power bank 3 days ago. When will it arrive?"),
+          ("ai", "Hi James, your order 112-4839201-7738456 has left our Los Angeles facility and is on its way. Estimated delivery is Dec 18. I will notify you if anything changes.")]),
+        (2, "whatsapp", "es", "pre_sale", "resolved", "normal", 0.89,
+         "¿El cargador sirve para un MacBook Air?",
+         "西语买家问 65W 充电器能否充 MacBook Air，AI 已用西语答复。",
+         [("customer", "Hola, ¿el cargador GaN de 65W sirve para cargar un MacBook Air M2?"),
+          ("ai", "¡Hola Lucía! Sí, el puerto USB-C principal entrega hasta 65W con PD, suficiente para cargar un MacBook Air M2 a plena velocidad. El segundo puerto puede cargar tu teléfono al mismo tiempo.")]),
+        (3, "amazon", "es", "complaint", "waiting_human", "high", 0.42,
+         "Paquete no entregado, quiero reembolso",
+         "买家称包裹投递失败并要求退款，涉及退款已转人工。物流状态：投递尝试失败。",
+         [("customer", "Mi paquete nunca llegó y el rastreo dice que intentaron entregarlo. Quiero un reembolso completo ahora."),
+          ("ai", "Lamento mucho el inconveniente, Diego. Estoy revisando el estado de tu envío con el transportista y un compañero de nuestro equipo te confirmará la solución en breve.")]),
+        (4, "email", "en", "return", "waiting_human", "normal", 0.55,
+         "Cable stopped working after 2 weeks",
+         "数据线两周后失效，买家申请换货；保修期内，需人工确认换货流程。",
+         [("customer", "The braided cable stopped charging after only two weeks. Can I get a replacement?"),
+          ("ai", "I'm sorry about that, Emily. Your cable is covered by our 12-month warranty, so a replacement is possible. A teammate will confirm the next steps with you shortly.")]),
+        (5, "web", "en", "wholesale", "pending", "normal", None,
+         "Wholesale pricing for 500 units",
+         "英国买家询 500 件批发价，待人工报价。",
+         [("customer", "Hello, we run a small electronics shop in Manchester. Could you quote wholesale pricing for 500 units of the 65W GaN charger, shipped to the UK?")]),
+        (6, "tiktok", "es", "pre_sale", "resolved", "low", 0.92,
+         "¿Cuánto tarda el envío a Colombia?",
+         "哥伦比亚买家问运费时效，AI 已答复标准时效。",
+         [("customer", "¿Cuánto tiempo tarda el envío a Bogotá y cuánto cuesta?"),
+          ("ai", "¡Hola Ana Sofía! El envío estándar a Bogotá tarda de 10 a 15 días hábiles y es gratuito en pedidos desde USD 35. Al finalizar la compra verás el costo exacto según tu dirección.")]),
+        (7, "amazon", "en", "logistics", "ai_handling", "normal", 0.90,
+         "Can I change the delivery address?",
+         "买家想改地址，包裹已在派送中，AI 已说明无法更改并给出替代方案。",
+         [("customer", "My package is out for delivery but I moved last week. Can you change the address?"),
+          ("ai", "Hi Kevin, since your order 112-6657483-2210984 is already out for delivery today, the carrier can't reroute it. You can refuse the delivery and it will be returned to us for a full refund, or ask a neighbor to hold it for you.")]),
+        (8, "web", "en", "order_query", "pending", "normal", None,
+         "Order confirmation not received",
+         "买家未收到订单确认邮件，待处理。",
+         [("customer", "I placed an order for the GaN charger yesterday but never got a confirmation email. Did my order go through?")]),
+        (9, "email", "en", "pre_sale", "resolved", "normal", 0.88,
+         "EU plug version available?",
+         "德国买家问是否有欧规插头版本，AI 已答复并推荐转接方案。",
+         [("customer", "Do you sell the 65W charger with an EU plug for use in Germany?"),
+          ("ai", "Hi Tom, this listing ships with a foldable US plug. An EU-plug version is planned for Q1; meanwhile it supports 100-240V, so a simple plug adapter works safely.")]),
+    ]
+    for i, (idx, ch, lang, intent, status, prio, conf, subject, summary, msgs) in enumerate(conv_specs):
+        conv = Conversation(
+            tenant_id=tenant.id, channel_id=channels[ch].id,
+            customer_id=customers[idx].id,
+            order_id=orders[idx].id if idx in orders else None,
+            subject=subject, language=lang, intent=intent, status=status,
+            priority=prio, ai_confidence=conf, summary_zh=summary,
+            created_at=_ago(0.3 + i * 0.4), updated_at=_ago(0.2 + i * 0.3),
+        )
+        db.add(conv)
+        db.flush()
+        for j, (sender, body) in enumerate(msgs):
+            db.add(Message(
+                tenant_id=tenant.id, conversation_id=conv.id, sender=sender,
+                body=body, language=lang, created_at=_ago(0.3 + i * 0.4 - j * 0.05),
+            ))
+
+    # 对照租户一条会话，验证隔离（演示账号不应看到）
+    oc = Customer(tenant_id=other.id, name="Other Buyer", language="en")
+    db.add(oc)
+    db.flush()
+    oconv = Conversation(
+        tenant_id=other.id, channel_id=other_channel.id, customer_id=oc.id,
+        subject="Other tenant conversation", status="pending",
+    )
+    db.add(oconv)
+    db.flush()
+    db.add(Message(
+        tenant_id=other.id, conversation_id=oconv.id, sender="customer",
+        body="This belongs to another tenant.", language="en",
+    ))
+
+    db.commit()
+    return True

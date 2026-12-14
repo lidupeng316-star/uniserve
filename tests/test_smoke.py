@@ -1,0 +1,110 @@
+"""阶段 0 冒烟测试：登录、401、会话列表/详情、人工回复、租户隔离、订单查询。
+
+用临时 SQLite 库跑，不碰开发库。
+"""
+import os
+import tempfile
+
+os.environ["UNISERVE_DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/test.db"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def client():
+    # 用上下文管理器触发 lifespan（建表 + 种子数据）
+    with TestClient(app) as c:
+        yield c
+
+
+def login(client, email="admin@demo.uniserve", password="demo123456"):
+    resp = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    return {"Authorization": f"Bearer {resp.json()['token']}"}
+
+
+def test_health_and_index(client):
+    assert client.get("/api/health").json()["ok"] is True
+    assert "UniServe" in client.get("/").text
+
+
+def test_unauthorized_returns_401(client):
+    assert client.get("/api/conversations").status_code == 401
+    assert client.get(
+        "/api/conversations", headers={"Authorization": "Bearer garbage"}
+    ).status_code == 401
+    resp = client.post(
+        "/api/auth/login",
+        json={"email": "admin@demo.uniserve", "password": "wrong"},
+    )
+    assert resp.status_code == 401
+
+
+def test_login_list_detail_reply_resolve_flow(client):
+    headers = login(client)
+    me = client.get("/api/auth/me", headers=headers).json()
+    assert me["tenant_name"] == "深圳 3C 配件跨境卖家"
+    assert me["role"] == "admin"
+
+    convs = client.get("/api/conversations", headers=headers).json()
+    assert len(convs) == 10
+    # 对照租户的会话不可见
+    assert all("Other tenant" not in c["subject"] for c in convs)
+
+    waiting = client.get(
+        "/api/conversations", params={"status": "waiting_human"}, headers=headers
+    ).json()
+    assert len(waiting) == 2
+    amazon = client.get(
+        "/api/conversations", params={"channel": "amazon"}, headers=headers
+    ).json()
+    assert amazon and all(c["channel_kind"] == "amazon" for c in amazon)
+
+    detail = client.get(f"/api/conversations/{waiting[0]['id']}", headers=headers).json()
+    assert detail["messages"]
+    assert detail["summary_zh"]
+
+    reply = client.post(
+        f"/api/conversations/{waiting[0]['id']}/reply",
+        json={"body": "您好，我们正在为您处理，请稍等。"},
+        headers=headers,
+    )
+    assert reply.status_code == 200
+    assert reply.json()["sender"] == "agent"
+
+    resolved = client.post(
+        f"/api/conversations/{waiting[0]['id']}/resolve", headers=headers
+    )
+    assert resolved.json()["status"] == "resolved"
+
+
+def test_tenant_isolation(client):
+    demo = login(client)
+    other = login(client, "admin@other.uniserve")
+    demo_convs = client.get("/api/conversations", headers=demo).json()
+    other_convs = client.get("/api/conversations", headers=other).json()
+    assert len(other_convs) == 1
+    # 跨租户读详情 → 404
+    resp = client.get(f"/api/conversations/{demo_convs[0]['id']}", headers=other)
+    assert resp.status_code == 404
+    # 跨租户订单查询 → 404
+    resp = client.get("/api/orders/112-4839201-7738456", headers=other)
+    assert resp.status_code == 404
+
+
+def test_products_orders_stats(client):
+    headers = login(client)
+    products = client.get("/api/products", headers=headers).json()
+    assert [p["sku"] for p in products] == ["PB-MAG-10000", "CH-GAN-65W", "CB-BRAID-2M"]
+
+    order = client.get("/api/orders/112-4839201-7738456", headers=headers).json()
+    assert order["status"] == "shipped"
+    assert order["shipment"]["status"] == "in_transit"
+
+    stats = client.get("/api/stats", headers=headers).json()
+    assert stats["today_conversations"] == 10
+    # 前一个测试已把 1 条待人工会话标记解决，故为 1
+    assert stats["waiting_human"] == 1
