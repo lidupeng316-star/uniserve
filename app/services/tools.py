@@ -186,7 +186,17 @@ def _get_product_info(ctx: ToolContext, query: str) -> dict:
                    ("batería", "PB-MAG-10000"), ("bateria", "PB-MAG-10000"),
                    ("charger", "CH-GAN-65W"), ("充电器", "CH-GAN-65W"),
                    ("cargador", "CH-GAN-65W"),
-                   ("cable", "CB-BRAID-2M"), ("数据线", "CB-BRAID-2M")]
+                   ("cable", "CB-BRAID-2M"), ("数据线", "CB-BRAID-2M"),
+                   ("earbuds", "EB-ANC-PRO"), ("降噪耳机", "EB-ANC-PRO"),
+                   ("无线耳机", "EB-ANC-PRO"), ("auriculares", "EB-ANC-PRO"),
+                   ("smart watch", "SW-FIT-S2"), ("智能手表", "SW-FIT-S2"),
+                   ("reloj inteligente", "SW-FIT-S2"),
+                   ("charging station", "ST-MAG-3IN1"),
+                   ("充电座", "ST-MAG-3IN1"), ("estación de carga", "ST-MAG-3IN1"),
+                   ("usb-c hub", "HB-USBC-7IN1"), ("扩展坞", "HB-USBC-7IN1"),
+                   ("concentrador", "HB-USBC-7IN1"),
+                   ("speaker", "SP-BT-MINI"), ("音箱", "SP-BT-MINI"),
+                   ("altavoz", "SP-BT-MINI")]
     wanted = {sku for kw, sku in keyword_sku if kw in q}
     matched = [
         {"sku": p.sku, "name": p.name, "name_en": p.name_en,

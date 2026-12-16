@@ -4,7 +4,8 @@
   admin@demo.uniserve / demo123456
 """
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,13 +18,13 @@ from .models import (
     Customer,
     Message,
     Order,
-    Product,
     ReturnRequest,
     Shipment,
     Tenant,
     ToolAuditLog,
     User,
 )
+from .catalog_seed import CATALOG_PRODUCTS, product_row
 from .security import hash_password
 
 DEMO_EMAIL = "admin@demo.uniserve"
@@ -32,6 +33,15 @@ DEMO_PASSWORD = "demo123456"
 
 def _ago(hours: float) -> datetime:
     return datetime.now(timezone.utc) - timedelta(hours=hours)
+
+
+def _ago_today(hours: float) -> datetime:
+    """相对时间但不早于商家时区今日零点：凌晨种库时「今日会话」不落到昨天。"""
+    tz = ZoneInfo("Asia/Shanghai")
+    start = datetime.combine(
+        datetime.now(tz).date(), time.min, tzinfo=tz
+    ).astimezone(timezone.utc)
+    return max(_ago(hours), start + timedelta(minutes=1))
 
 
 LEGACY_SEED_TENANT_NAME = "深圳 3C 配件跨境卖家"
@@ -95,36 +105,8 @@ def seed_if_empty(db: Session) -> bool:
     db.add(other_channel)
     db.flush()
 
-    products = [
-        Product(
-            tenant_id=tenant.id, sku="PB-MAG-10000", name="磁吸充电宝 10000mAh",
-            name_en="Magnetic Power Bank 10000mAh", price_usd=29.99, stock=1240,
-            specs=json.dumps({
-                "capacity": "10000mAh", "wireless": "15W MagSafe-compatible",
-                "wired": "USB-C 20W PD", "weight": "198g",
-                "compatibility": "iPhone 12-16 series / MagSafe cases",
-            }, ensure_ascii=False),
-            warranty_months=18,
-        ),
-        Product(
-            tenant_id=tenant.id, sku="CH-GAN-65W", name="氮化镓充电器 65W",
-            name_en="GaN Charger 65W", price_usd=25.99, stock=860,
-            specs=json.dumps({
-                "output": "65W max, 2x USB-C + 1x USB-A", "protocol": "PD3.0/PPS/QC4+",
-                "plug": "US foldable", "size": "50x50x28mm",
-            }, ensure_ascii=False),
-            warranty_months=24,
-        ),
-        Product(
-            tenant_id=tenant.id, sku="CB-BRAID-2M", name="编织数据线 2m",
-            name_en="Braided USB-C Cable 2m 100W", price_usd=12.99, stock=5320,
-            specs=json.dumps({
-                "length": "2m", "power": "100W PD", "material": "nylon braided",
-                "bend_test": "30000+ bends",
-            }, ensure_ascii=False),
-            warranty_months=12,
-        ),
-    ]
+    # 示例目录 8 个产品（单一事实源见 catalog_seed.CATALOG_PRODUCTS）
+    products = [product_row(tenant.id, item) for item in CATALOG_PRODUCTS]
     db.add_all(products)
     db.flush()
 
@@ -229,6 +211,21 @@ def seed_if_empty(db: Session) -> bool:
          "德国买家问是否有欧规插头版本，AI 已答复并推荐转接方案。",
          [("customer", "Do you sell the 65W charger with an EU plug for use in Germany?"),
           ("ai", "Hi Tom, this listing ships with a foldable US plug. An EU-plug version is planned for Q1; meanwhile it supports 100-240V, so a simple plug adapter works safely.")]),
+        (5, "web", "en", "pre_sale", "resolved", "normal", 0.93,
+         "Earbuds multipoint connection?",
+         "买家问降噪耳机能否同时连笔记本和手机，AI 已答复只支持单设备连接。",
+         [("customer", "Can the ANC earbuds connect to my laptop and phone at the same time?"),
+          ("ai", "Hi Mark, the earbuds connect to one device at a time — multipoint is not supported. Switching is quick though: disconnect on one device and they will pair with the other from the Bluetooth menu.")]),
+        (2, "whatsapp", "es", "pre_sale", "resolved", "normal", 0.90,
+         "¿El reloj sirve para nadar?",
+         "西语买家问智能手表能否游泳佩戴，AI 已答复 IP68 可泳池游泳、不可热水淋浴。",
+         [("customer", "Hola, ¿puedo nadar con el reloj inteligente S2 puesto?"),
+          ("ai", "¡Hola Lucía! Sí, el reloj es IP68 y puedes nadar con él en la piscina. Solo evita duchas calientes, saunas y buceo, porque el vapor y la presión pueden dañar los sellos.")]),
+        (9, "email", "en", "pre_sale", "resolved", "normal", 0.91,
+         "USB-C hub Ethernet port?",
+         "买家问扩展坞是否有网线接口，AI 已答复没有并说明 4K@60Hz 与 85W 供电。",
+         [("customer", "Does the 7-in-1 USB-C hub have an Ethernet port for a wired network connection?"),
+          ("ai", "Hi Tom, this hub has no Ethernet port — it covers HDMI 4K@60Hz, USB-A/USB-C data, SD/microSD and 100W PD passthrough (85W to the laptop). If wired network is essential, a separate USB Ethernet adapter can plug into one of its USB-A ports.")]),
     ]
     for i, (idx, ch, lang, intent, status, prio, conf, subject, summary, msgs) in enumerate(conv_specs):
         conv = Conversation(
@@ -237,14 +234,14 @@ def seed_if_empty(db: Session) -> bool:
             order_id=orders[idx].id if idx in orders else None,
             subject=subject, language=lang, intent=intent, status=status,
             priority=prio, ai_confidence=conf, summary_zh=summary,
-            created_at=_ago(0.3 + i * 0.4), updated_at=_ago(0.2 + i * 0.3),
+            created_at=_ago_today(0.3 + i * 0.4), updated_at=_ago_today(0.2 + i * 0.3),
         )
         db.add(conv)
         db.flush()
         for j, (sender, body) in enumerate(msgs):
             db.add(Message(
                 tenant_id=tenant.id, conversation_id=conv.id, sender=sender,
-                body=body, language=lang, created_at=_ago(0.3 + i * 0.4 - j * 0.05),
+                body=body, language=lang, created_at=_ago_today(0.3 + i * 0.4 - j * 0.05),
             ))
 
     # 对照租户一条会话，验证隔离（演示账号不应看到）
@@ -289,6 +286,15 @@ def seed_stage2_if_needed(db: Session) -> bool:
          [("CH-GAN-65W", 2)], None, "", ""),
         ("buyer10@example.com", "112-9988776-5544332", "refunded", 12.99,
          [("CB-BRAID-2M", 1)], "delivered", "Returned to seller, refund issued", "2026-12-05"),
+        ("buyer2@example.com", "112-6655443-2211009", "delivered", 39.99,
+         [("EB-ANC-PRO", 1)], "delivered", "Delivered, front door", "2026-12-11"),
+        ("buyer5@example.com", "701-9988776-5544332", "shipped", 49.99,
+         [("SW-FIT-S2", 1)], "in_transit", "Departed carrier facility, Shenzhen", "2026-12-19"),
+        ("buyer7@example.com", "112-4433221-0099887", "shipped", 80.98,
+         [("ST-MAG-3IN1", 1), ("HB-USBC-7IN1", 1)],
+         "out_for_delivery", "Out for delivery, Bogotá", "2026-12-17"),
+        ("buyer9@example.com", "112-2211009-8877665", "paid", 42.99,
+         [("SP-BT-MINI", 1)], "label_created", "Shipping label created", "2026-12-21"),
     ]
     for email, no, status, total, items, ship_status, event, eta in extra_orders:
         if db.scalar(select(Order.id).where(Order.order_no == no)):

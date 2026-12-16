@@ -8,7 +8,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Channel, Conversation, Customer, Message, Product, Tenant, User
+from .catalog_seed import CATALOG_PRODUCTS, product_row
+from .models import Channel, Conversation, Customer, Message, Tenant, User
 from .security import hash_password
 from .services.channels import CHANNEL_KINDS, CHANNEL_SPECS, ensure_channel
 
@@ -24,10 +25,11 @@ def seed_demo_tenant_data(db: Session, tenant: Tenant) -> None:
     db.flush()
     channels = {c.kind: c for c in db.scalars(select(Channel).where(
         Channel.tenant_id == tenant.id)).all()}
-    db.add(Product(
-        tenant_id=tenant.id, sku="DEMO-PB-10000", name="磁吸充电宝 10000mAh（演示）",
-        name_en="Magnetic Power Bank 10000mAh (demo)", price_usd=29.99,
-        stock=100, warranty_months=18, source="manual"))
+    for item in CATALOG_PRODUCTS:
+        row = product_row(tenant.id, item, sku_prefix="DEMO-", stock=100)
+        row.name = f"{item['name']}（演示）"
+        row.name_en = f"{item['name_en']} (demo)"
+        db.add(row)
     customer = Customer(tenant_id=tenant.id, name="Demo Buyer",
                         email="demo-buyer@example.com", country="US",
                         language="en")

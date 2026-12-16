@@ -1,7 +1,7 @@
 {
   "version": 4,
-  "note": "阶段 4 基线：core=原 82 条（阶段1 50 + 阶段2 32），stage4=扩充新集。更新须显式 --update-baseline 并说明原因。",
-  "total_cases": 246,
+  "note": "基线：core=原 82 条（阶段1 50 + 阶段2 32），stage4=扩充集 204 条（含目录 v2 新品 40 条，2026-12-17 示例目录扩至 8 产品时加入）。更新须显式 --update-baseline 并说明原因。",
+  "total_cases": 286,
   "core": {
     "qa_cases": 50,
     "agent_cases": 32,
@@ -14,7 +14,7 @@
     "order_handling_rate": 1.0
   },
   "stage4": {
-    "cases": 164,
+    "cases": 204,
     "pass_rate": 1.0,
     "intent_accuracy": 1.0,
     "handoff_accuracy": 1.0,

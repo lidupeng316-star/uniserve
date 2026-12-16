@@ -70,8 +70,8 @@ def make_baseline(report: dict) -> dict:
     """由一次评测报告生成基线（--update-baseline 显式调用）。"""
     return {
         "version": 4,
-        "note": ("阶段 4 基线：core=原 82 条（阶段1 50 + 阶段2 32），"
-                 "stage4=扩充新集。更新须显式 --update-baseline 并说明原因。"),
+        "note": ("基线：core=原 82 条（阶段1 50 + 阶段2 32），"
+                 "stage4=扩充集 204 条（含目录 v2 新品 40 条，2026-12-17 示例目录扩至 8 产品时加入）。更新须显式 --update-baseline 并说明原因。"),
         "total_cases": report["total_cases"],
         "core": report["core"],
         "stage4": report["stage4"],

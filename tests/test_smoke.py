@@ -50,8 +50,8 @@ def test_login_list_detail_reply_resolve_flow(client):
     assert me["role"] == "admin"
 
     convs = client.get("/api/conversations", headers=headers).json()
-    # 阶段 0 种子 10 条 + 阶段 3 历史种子 34 条
-    assert len(convs) == 44
+    # 阶段 0 种子 13 条 + 阶段 3 历史种子 34 条
+    assert len(convs) == 47
     # 对照租户的会话不可见
     assert all("Other tenant" not in c["subject"] for c in convs)
 
@@ -103,14 +103,17 @@ def test_tenant_isolation(client):
 def test_products_orders_stats(client):
     headers = login(client)
     products = client.get("/api/products", headers=headers).json()
-    assert [p["sku"] for p in products] == ["PB-MAG-10000", "CH-GAN-65W", "CB-BRAID-2M"]
+    assert [p["sku"] for p in products] == [
+        "PB-MAG-10000", "CH-GAN-65W", "CB-BRAID-2M", "EB-ANC-PRO",
+        "SW-FIT-S2", "ST-MAG-3IN1", "HB-USBC-7IN1", "SP-BT-MINI",
+    ]
 
     order = client.get("/api/orders/112-4839201-7738456", headers=headers).json()
     assert order["status"] == "shipped"
     assert order["shipment"]["status"] == "in_transit"
 
     stats = client.get("/api/stats", headers=headers).json()
-    # 阶段 0 种子 10 条在今日 + 阶段 3 待人工演示 1 条（等待 8 小时）
+    # 阶段 0 种子 13 条在今日 + 阶段 3 待人工演示 1 条（等待 8 小时）
     assert stats["today_conversations"] >= 10
     # 前一个测试已把 1 条待人工会话标记解决，5 - 1 = 4
     assert stats["waiting_human"] == 4

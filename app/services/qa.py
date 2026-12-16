@@ -77,36 +77,60 @@ _GENERIC_TERMS = {
     # 不存在的颜色属性覆盖率抬过门槛）
     "bateria", "magnetica", "cargador", "producto", "disponible",
     "color", "colores",
+    # 目录 v2 新品泛词（同理：产品名全命中不该抬高属性覆盖率）
+    "earbuds", "watch", "station", "hub", "speaker", "smart", "fitness",
+    "auriculares", "reloj", "altavoz", "concentrador",
+    "降噪", "噪耳", "耳机", "智能", "手表", "音箱", "扩展", "展坞", "电座",
 }
 
 
-def _confidence(hits: list[dict], question: str) -> tuple[float, float, float]:
+def _confidence(
+    hits: list[dict], question: str
+) -> tuple[float, float, float, bool]:
     """置信度 = 顶部融合分、查询词覆盖率、与第二名的间隔三者合成，0-1。
 
     另返回关键属性覆盖率（剔除产品泛词后问题词在知识中的命中比例），
-    过低说明问的是知识里不存在的属性，应拒答转人工。
+    过低说明问的是知识里不存在的属性，应拒答转人工。weak_distinctive：
+    关键属性词不少（>=3）却只命中 <=1 个——目录扩到 8 个产品后，
+    问粉色皮带款充电宝会蹭到手表的 strap、问礼品卡会蹭到 SD card，
+    单词命中把覆盖率抬过旧门槛，须单独拦。
     """
     if not hits:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, True
     top = hits[0]
     # 与检索同一归一化口径；提问功能词不计入覆盖率分母（500 题校准：
     # 套话 bigram 把库内问题覆盖率压到门槛下，是误转人工主因之一）
-    q_terms = knowledge.expand_terms(
-        set(tokenize(normalize_query(question)))) - QUERY_STOP_TERMS
+    base_terms = set(tokenize(normalize_query(question))) - QUERY_STOP_TERMS
+    q_terms = knowledge.expand_terms(base_terms) - QUERY_STOP_TERMS
     # 覆盖率看前三片段合集：问题关键属性在知识里不存在时（如问粉色款）覆盖率低
     top_terms = set()
     for h in hits[:5]:
         top_terms |= set(tokenize(h["heading"] + " " + h["content"]))
     coverage = len(q_terms & top_terms) / max(len(q_terms), 1)
-    distinctive = q_terms - _GENERIC_TERMS
+    # 关键属性只数提问原词：同义词扩展（long->length）不该把一个
+    # 属性算成两个，稀释命中数触发 weak_distinctive 误杀
+    distinctive = base_terms - _GENERIC_TERMS
+    # 原词或其同义词任一出现在片段里即算该属性命中（weigh->weight、
+    # 飞机->airline），否则口语问法会被 weak_distinctive 误杀
+    distinctive_hits = sum(
+        1 for t in distinctive
+        if ({t} | set(knowledge.SYNONYMS.get(t, []))) & top_terms)
     distinctive_coverage = (
-        len(distinctive & top_terms) / len(distinctive) if distinctive else 1.0)
+        distinctive_hits / len(distinctive) if distinctive else 1.0)
+    # 只对拉丁词属性生效：中文 bigram 边界词（宝容/量多）噪声大，
+    # 库内中文问题关键属性也常只精确命中 1 个，靠 dcov 门即可
+    latin_distinctive = {t for t in distinctive if t.isascii() and len(t) >= 3}
+    latin_hits = sum(
+        1 for t in latin_distinctive
+        if ({t} | set(knowledge.SYNONYMS.get(t, []))) & top_terms)
+    weak_distinctive = len(latin_distinctive) >= 3 and latin_hits <= 1
     margin = 1.0
     if len(hits) > 1 and top["score"] > 0:
         margin = min(1.0, (top["score"] - hits[1]["score"]) / top["score"] + 0.5)
     # 用余弦绝对值而非归一化融合分：无关问题融合分也可能被归一化到 1
     raw = 0.35 * min(top["cosine"] * 1.8, 1.0) + 0.50 * coverage + 0.15 * margin
-    return round(max(0.0, min(raw, 0.99)), 3), coverage, distinctive_coverage
+    return (round(max(0.0, min(raw, 0.99)), 3), coverage,
+            distinctive_coverage, weak_distinctive)
 
 
 def answer_question(
@@ -198,7 +222,8 @@ def answer_question(
         )
 
     hits = knowledge.search(db, tenant_id, question, top_k=5)
-    confidence, coverage, distinctive_coverage = _confidence(hits, question)
+    (confidence, coverage, distinctive_coverage,
+     weak_distinctive) = _confidence(hits, question)
     risk_reason = next((r for pat, r in _RISK if pat.search(question)), None)
     citations = [
         {
@@ -222,7 +247,7 @@ def answer_question(
     # 库外编造不靠这一道门硬拦。离线复算：误杀 54->6，库外正确
     # 拦截 48->40（漏放转由生成层拒答承接）。
     if (not hits or confidence < config.QA_CONFIDENCE_THRESHOLD
-            or distinctive_coverage < 0.15):
+            or distinctive_coverage < 0.15 or weak_distinctive):
         return finish(
             _REFUSAL.get(language, _REFUSAL["en"]),
             confidence=confidence, needs_human=True,

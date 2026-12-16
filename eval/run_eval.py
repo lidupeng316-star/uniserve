@@ -38,6 +38,7 @@ os.environ.setdefault(
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.db import Base, SessionLocal, engine, ensure_schema  # noqa: E402
+from app.catalog_seed import seed_catalog_v2_if_needed  # noqa: E402
 from app.knowledge_seed import seed_knowledge_if_empty  # noqa: E402
 from app.seed import seed_if_empty, seed_stage2_if_needed  # noqa: E402
 from app.services import agent, compliance, qa  # noqa: E402
@@ -372,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         seed_if_empty(db)
         seed_stage2_if_needed(db)
         seed_knowledge_if_empty(db)
+        seed_catalog_v2_if_needed(db)
         core, core_failures = run_core(db, args.verbose)
         stage4, by_category, by_language, stage4_failures = run_stage4(
             db, args.verbose)

@@ -110,7 +110,10 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
 
 _PRODUCT_HINT = re.compile(
     r"power bank|charger|cable|magsafe|gan|充电宝|充电器|数据线|"
-    r"bater[ií]a|cargador|规格|兼容|保修|warranty|garant[ií]a|库存|stock|price|价格",
+    r"earbuds|smart watch|fitness watch|charging station|usb-c hub|\bhub\b|speaker|"
+    r"降噪耳机|无线耳机|智能手表|充电座|扩展坞|蓝牙音箱|"
+    r"bater[ií]a|cargador|auriculares|reloj inteligente|altavoz|concentrador|estaci[oó]n de carga|"
+    r"规格|兼容|保修|warranty|garant[ií]a|库存|stock|price|价格",
     re.I,
 )
 _ORDER_NO = re.compile(r"\b\d{3}-\d{7}-\d{7}\b")

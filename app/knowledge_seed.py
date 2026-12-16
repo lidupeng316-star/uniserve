@@ -1,7 +1,7 @@
-"""种子知识：示例店铺 3 个产品 + FAQ + 退换货/物流/保修政策（中英西）。
+"""种子知识：示例店铺 8 个产品 + FAQ + 退换货/物流/保修/批发政策（中英西）。
 
-内容与 seed.py 的产品规格、价格、保修期保持一致；价格/库存等动态数据
-不进知识库（阶段 2 走工具查询），这里只放稳定事实。
+内容与 catalog_seed.CATALOG_PRODUCTS 的产品规格、保修期保持一致；
+价格/库存等动态数据不进知识库（走工具查询），这里只放稳定事实。
 """
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,7 +35,7 @@ At 37Wh it is below the 100Wh airline limit, so it can be carried in hand luggag
 
 # Batería magnética 10000mAh (PB-MAG-10000)
 ## Especificaciones
-Capacidad de 10000mAh (37Wh). Carga inalámbrica de hasta 15W compatible con MagSafe. El puerto USB-C admite carga rápida PD de 20W. El peso es de 198g.
+Capacidad de 10000mAh (37Wh). La salida inalámbrica máxima es de 15W compatible con MagSafe. El puerto USB-C admite carga rápida PD de 20W. El peso es de 198g.
 ## Compatibilidad
 Funciona con iPhone 12, 13, 14, 15 y 16 y fundas MagSafe. No es compatible con la carga del Apple Watch.
 ## Viajes en avión
@@ -101,6 +101,172 @@ Cable USB-C a USB-C para iPhone 15/16, iPad, MacBook y Samsung Galaxy. No funcio
 """,
     },
     {
+        "title": "无线降噪耳机 Wireless ANC Earbuds 产品资料",
+        "source_type": "product",
+        "content": """# Wireless ANC Earbuds (EB-ANC-PRO)
+## Specifications
+Bluetooth 5.3 with hybrid active noise cancellation up to -35dB. Playtime is up to 8 hours per charge with ANC on, and up to 32 hours in total with the charging case. Each earbud weighs 4.2g. The earbuds are IPX5 splash-resistant. Audio codecs are AAC and SBC; LDAC is not supported.
+## Compatibility and connection
+Works with iPhone, Android phones, tablets and laptops over Bluetooth. The earbuds connect to one device at a time; multipoint connection to two devices at once is not supported. Pairing mode starts automatically when the case is opened for the first time.
+## Charging
+The case charges through USB-C in about 1.5 hours. The case does not support wireless charging. A 10-minute quick charge gives about 2 hours of playback.
+## Water resistance
+IPX5 means protection against sweat and light rain. The earbuds must not be worn while swimming or showering, and the charging case is not water-resistant.
+
+# 无线降噪耳机（EB-ANC-PRO）
+## 规格参数
+蓝牙 5.3，混合主动降噪最高 -35dB。开启降噪单次续航最长 8 小时，配合充电盒总续航最长 32 小时。单只耳机重 4.2g。耳机 IPX5 防泼溅。音频编码 AAC 与 SBC，不支持 LDAC。
+## 兼容与连接
+通过蓝牙连接 iPhone、安卓手机、平板与笔记本。耳机同一时间只能连接一台设备，不支持多点连接同时连两台。首次开盖自动进入配对模式。
+## 充电
+充电盒通过 USB-C 约 1.5 小时充满。充电盒不支持无线充电。快充 10 分钟约可播放 2 小时。
+## 防水说明
+IPX5 防汗与小雨。耳机不能戴着游泳或淋浴，充电盒不防水。
+
+# Auriculares inalámbricos con cancelación de ruido (EB-ANC-PRO)
+## Especificaciones
+Bluetooth 5.3 con cancelación activa de ruido híbrida de hasta -35dB. Autonomía de hasta 8 horas por carga con ANC activado y hasta 32 horas en total con el estuche. Cada auricular pesa 4.2g. Resistencia IPX5 contra salpicaduras. Códecs AAC y SBC; no admite LDAC.
+## Compatibilidad y conexión
+Funciona con iPhone, teléfonos Android, tabletas y portátiles por Bluetooth. Solo se conecta a un dispositivo a la vez; no admite conexión multipunto.
+## Carga
+El estuche se carga por USB-C en unas 1.5 horas y no admite carga inalámbrica. Una carga rápida de 10 minutos da unas 2 horas de reproducción.
+""",
+    },
+    {
+        "title": "智能手表 Smart Fitness Watch S2 产品资料",
+        "source_type": "product",
+        "content": """# Smart Fitness Watch S2 (SW-FIT-S2)
+## Specifications
+1.43-inch AMOLED display. Battery lasts up to 10 days in typical use, or about 5 days with the always-on display enabled. Built-in GPS records outdoor runs without carrying a phone. The watch is IP68 water-resistant and uses a replaceable 22mm strap.
+## Health tracking
+Tracks heart rate, sleep, blood oxygen (SpO2) and over 100 sport modes. It is a fitness tracker, not a medical device, and its readings must not be used for diagnosis.
+## Compatibility and calls
+Works with Android and iPhone through the companion app. Bluetooth calling lets you answer calls on the watch when your phone is nearby. The watch has no eSIM and no cellular connection, so it cannot make calls on its own away from the phone.
+## Water resistance
+IP68 covers swimming in a pool, but IP68 does not cover hot showers, saunas or diving, because steam and high pressure can damage the seals.
+
+# 智能手表 S2（SW-FIT-S2）
+## 规格参数
+1.43 英寸 AMOLED 屏幕。典型使用续航最长 10 天，开启常亮显示约 5 天。内置 GPS，户外跑步不用带手机也能记录轨迹。IP68 防水，表带为可更换的 22mm 规格。
+## 健康监测
+监测心率、睡眠、血氧（SpO2）与 100 多种运动模式。它是健身追踪设备，不是医疗器械，读数不能用于诊断。
+## 兼容与通话
+通过配套 App 连接安卓与 iPhone。手机在附近时可通过蓝牙通话在手表上接听。手表没有 eSIM、没有蜂窝网络，离开手机不能独立打电话。
+## 防水说明
+IP68 可在泳池游泳。不适合热水淋浴、桑拿或潜水，蒸汽与高压会损坏密封。
+
+# Reloj inteligente Smart Fitness Watch S2 (SW-FIT-S2)
+## Especificaciones
+Pantalla AMOLED de 1.43 pulgadas. Batería de hasta 10 días en uso típico, o unos 5 días con la pantalla siempre encendida. GPS integrado para registrar carreras sin llevar el teléfono. Resistencia al agua IP68 y correa reemplazable de 22mm.
+## Salud
+Registra frecuencia cardíaca, sueño, oxígeno en sangre (SpO2) y más de 100 modos deportivos. Es un rastreador de actividad, no un dispositivo médico.
+## Compatibilidad y llamadas
+Funciona con Android y iPhone mediante la aplicación. Permite responder llamadas por Bluetooth con el teléfono cerca. No tiene eSIM ni conexión celular.
+""",
+    },
+    {
+        "title": "三合一磁吸充电座 3-in-1 Magnetic Charging Station 产品资料",
+        "source_type": "product",
+        "content": """# 3-in-1 Magnetic Charging Station (ST-MAG-3IN1)
+## Specifications
+Charges three devices at once: iPhone at up to 15W MagSafe-compatible magnetic wireless charging, Apple Watch at 5W, and AirPods at 5W. Total output is 25W maximum and the station weighs 268g. It folds flat for travel.
+## Adapter requirement
+A PD adapter of 30W or more is required and is not included in the box. With a weaker adapter the station may charge slowly or drop the watch or earbuds pad. Our 65W GaN charger is a suitable adapter.
+## Compatibility
+The phone pad works with iPhone 12, 13, 14, 15 and 16 series and MagSafe cases. The watch pad charges all Apple Watch models, including Ultra. The earbuds pad works with AirPods cases that support wireless charging.
+## Not a power bank
+The station has no built-in battery. It only works while plugged into an adapter, so it cannot charge devices on the go like a power bank.
+
+# 三合一磁吸充电座（ST-MAG-3IN1）
+## 规格参数
+同时充三台设备：iPhone 最高 15W MagSafe 兼容磁吸无线充电、Apple Watch 5W、AirPods 5W。总输出最高 25W，充电座重 268g，可折叠平放便于携带。
+## 适配器要求
+需要 30W 或更高功率的 PD 适配器，包装内不含适配器。适配器功率不足时可能充电缓慢，或手表/耳机位断充。本店 65W 氮化镓充电器可作为适配器。
+## 兼容性
+手机位适用于 iPhone 12、13、14、15、16 系列及 MagSafe 手机壳。手表位可充全部 Apple Watch 型号，包括 Ultra。耳机位适用于支持无线充电的 AirPods 充电盒。
+## 不是充电宝
+充电座没有内置电池，只能插着适配器使用，不能像充电宝那样在移动中给设备充电。
+
+# Estación de carga magnética 3 en 1 (ST-MAG-3IN1)
+## Especificaciones
+Carga tres dispositivos a la vez: iPhone hasta 15W con carga magnética compatible con MagSafe, Apple Watch a 5W y AirPods a 5W. Salida total máxima de 25W. Se pliega para viajar y pesa 268g.
+## Adaptador necesario
+Requiere un adaptador PD de 30W o más, no incluido en la caja. Con un adaptador débil la carga puede ser lenta o interrumpirse.
+## Compatibilidad
+La base del teléfono funciona con iPhone 12, 13, 14, 15 y 16 y fundas MagSafe. La base del reloj carga todos los modelos de Apple Watch, incluido Ultra.
+## No es una batería externa
+La estación no tiene batería interna; solo funciona conectada a un adaptador.
+""",
+    },
+    {
+        "title": "USB-C 七合一扩展坞 7-in-1 USB-C Hub 产品资料",
+        "source_type": "product",
+        "content": """# 7-in-1 USB-C Hub (HB-USBC-7IN1)
+## Specifications
+Seven ports: HDMI up to 4K@60Hz, two USB-A ports at 5Gbps, one USB-C data port at 5Gbps, SD and microSD card slots, and a USB-C PD passthrough port. The aluminum body has a 15cm built-in cable.
+## Power delivery
+The PD port accepts up to 100W input and delivers up to 85W to the laptop, because the hub itself uses part of the power. A charger is not included; connect your own USB-C PD adapter to the hub to charge the laptop while using it.
+## Compatibility
+Works with MacBook, iPad Pro/Air with USB-C, and Windows laptops whose USB-C port supports DisplayPort Alt Mode and power delivery. Video output requires DisplayPort Alt Mode on the host; a USB-C port without it will not drive an external display through this hub.
+## Limitations
+The hub has no Ethernet port. It does not work with iPhones that use a Lightning port. SD and microSD cards can be read at the same time, and the USB ports run at 5Gbps.
+
+# USB-C 七合一扩展坞（HB-USBC-7IN1）
+## 规格参数
+七个接口：HDMI 最高 4K@60Hz、两个 USB-A 口 5Gbps、一个 USB-C 数据口 5Gbps、SD 与 microSD 卡槽、一个 USB-C PD 供电口。铝合金外壳，自带 15cm 线缆。
+## 供电说明
+PD 口最高接受 100W 输入，给笔记本最高输出 85W，因为扩展坞自身会消耗一部分功率。包装不含充电器；把自己的 USB-C PD 适配器接到扩展坞上，即可边用边给笔记本充电。
+## 兼容性
+适用于 MacBook、USB-C 接口的 iPad Pro/Air，以及 USB-C 口支持 DisplayPort Alt Mode 与 PD 供电的 Windows 笔记本。视频输出要求主机支持 DisplayPort Alt Mode；不支持的 USB-C 口接此扩展坞无法外接显示器。
+## 限制说明
+扩展坞没有网线（Ethernet）接口。不适用于 Lightning 接口的 iPhone。SD 与 microSD 卡可同时读取，USB 口速度均为 5Gbps。
+
+# Concentrador USB-C 7 en 1 (HB-USBC-7IN1)
+## Especificaciones
+Siete puertos: HDMI hasta 4K@60Hz, dos puertos USB-A de 5Gbps, un puerto de datos USB-C de 5Gbps, ranuras SD y microSD y un puerto PD USB-C. Cuerpo de aluminio con cable integrado de 15cm.
+## Alimentación
+El puerto PD acepta hasta 100W y entrega hasta 85W al portátil. No incluye cargador; conecta tu propio adaptador PD USB-C al concentrador.
+## Compatibilidad
+Funciona con MacBook, iPad Pro/Air con USB-C y portátiles Windows cuyo puerto USB-C admita DisplayPort Alt Mode. Sin DisplayPort Alt Mode no habrá salida de video.
+## Limitaciones
+No tiene puerto Ethernet y no funciona con iPhones con puerto Lightning.
+""",
+    },
+    {
+        "title": "便携蓝牙音箱 Portable Bluetooth Speaker 产品资料",
+        "source_type": "product",
+        "content": """# Portable Bluetooth Speaker (SP-BT-MINI)
+## Specifications
+20W output with dual passive radiators, and playtime is up to 24 hours at 50 percent volume. Bluetooth 5.3 with a range of up to 30 meters in open space. Weight is 540g. An AUX input is included for wired playback.
+## Water resistance
+IPX7 waterproof: it can be submerged in 1 meter of water for up to 30 minutes, so it is safe by the pool or in the shower. Dry the USB-C port fully before charging after it gets wet.
+## Pairing and stereo
+Two speakers can be paired together in TWS mode for left-right stereo sound. The speaker has a built-in microphone for hands-free calls, but no built-in voice assistant; use the assistant on your phone instead.
+## Charging
+Charges through USB-C in about 3 hours and weighs 540g. Playback from a TF/microSD card is not supported; music plays over Bluetooth or AUX only.
+
+# 便携蓝牙音箱（SP-BT-MINI）
+## 规格参数
+20W 输出，双被动辐射器。50% 音量下续航最长 24 小时。蓝牙 5.3，开阔环境连接距离最长 30 米。重 540g。带 AUX 输入，可有线播放。
+## 防水说明
+IPX7 防水：可在 1 米深水中浸泡最长 30 分钟，泳池边或淋浴时使用都安全。沾水后充电前须把 USB-C 口完全擦干。
+## 配对与立体声
+两台音箱可通过 TWS 模式配对组左右声道立体声。音箱带内置麦克风可免提通话，但没有内置语音助手，请使用手机上的语音助手。
+## 充电
+通过 USB-C 约 3 小时充满，音箱重 540g。不支持 TF/microSD 卡播放，音乐只能通过蓝牙或 AUX 播放。
+
+# Altavoz Bluetooth portátil (SP-BT-MINI)
+## Especificaciones
+Salida de 20W con doble radiador pasivo. Autonomía de hasta 24 horas al 50 por ciento del volumen. Bluetooth 5.3 con alcance de hasta 30 metros en espacios abiertos. Pesa 540g e incluye entrada AUX.
+## Resistencia al agua
+IPX7: puede sumergirse en 1 metro de agua hasta 30 minutos, seguro junto a la piscina o en la ducha. Seca bien el puerto USB-C antes de cargarlo.
+## Emparejamiento
+Dos altavoces pueden emparejarse en modo TWS para sonido estéreo. Tiene micrófono integrado para llamadas manos libres, pero no asistente de voz integrado.
+## Carga
+Se carga por USB-C en unas 3 horas. No admite reproducción desde tarjeta TF/microSD.
+""",
+    },
+    {
         "title": "常见问题 FAQ",
         "source_type": "faq",
         "content": """# Frequently Asked Questions
@@ -112,6 +278,8 @@ An invoice or receipt can be downloaded from your order page after the order shi
 Only one discount code can be used per order. Codes cannot be applied after the order has been placed.
 ## Product authenticity and certification
 All products are CE and FCC certified. Certificates can be provided to business buyers on request.
+## Adapters and cables in the box
+The 3-in-1 magnetic charging station (ST-MAG-3IN1) and the 7-in-1 USB-C hub (HB-USBC-7IN1) do not include a power adapter; use a PD adapter of 30W or more, such as our 65W GaN charger. The wireless earbuds, smart watch and Bluetooth speaker include a USB-C charging cable but no wall adapter.
 
 # 常见问题
 ## 订单确认邮件
@@ -122,6 +290,8 @@ All products are CE and FCC certified. Certificates can be provided to business 
 每笔订单只能使用一个优惠码。订单提交后不能再补加优惠码。
 ## 产品认证
 全部产品通过 CE 与 FCC 认证。企业买家可索取证书文件。
+## 包装内含与适配器
+三合一磁吸充电座（ST-MAG-3IN1）与 USB-C 七合一扩展坞（HB-USBC-7IN1）不含电源适配器，请使用 30W 或更高功率的 PD 适配器，如本店 65W 氮化镓充电器。无线降噪耳机、智能手表与蓝牙音箱附带 USB-C 充电线，不含墙充适配器。
 
 # Preguntas frecuentes
 ## Correo de confirmación
@@ -130,6 +300,8 @@ El correo de confirmación se envía dentro de 1 hora tras el pago. Si no lo enc
 La factura puede descargarse desde la página del pedido después del envío.
 ## Códigos de descuento
 Solo puede usarse un código de descuento por pedido y no puede añadirse después de completar la compra.
+## Adaptadores incluidos
+La estación de carga magnética 3 en 1 (ST-MAG-3IN1) y el concentrador USB-C 7 en 1 (HB-USBC-7IN1) no incluyen adaptador de corriente; usa un adaptador PD de 30W o más. Los auriculares, el reloj inteligente y el altavoz incluyen cable de carga USB-C, sin adaptador de pared.
 """,
     },
     {
@@ -205,7 +377,7 @@ La dirección solo puede cambiarse antes del envío. Una vez en reparto, el tran
         "source_type": "warranty",
         "content": """# Warranty Policy
 ## Warranty periods
-The magnetic power bank has an 18-month warranty. The GaN charger has a 24-month warranty. The braided cable has a 12-month warranty. Warranty starts on the delivery date.
+The magnetic power bank (PB-MAG-10000) has an 18-month warranty. The GaN charger (CH-GAN-65W) has a 24-month warranty. The braided cable (CB-BRAID-2M) has a 12-month warranty. The wireless ANC earbuds (EB-ANC-PRO) have a 12-month warranty. The smart fitness watch S2 (SW-FIT-S2) has a 12-month warranty. The 3-in-1 magnetic charging station (ST-MAG-3IN1) has an 18-month warranty. The 7-in-1 USB-C hub (HB-USBC-7IN1) has an 18-month warranty. The portable Bluetooth speaker (SP-BT-MINI) has a 12-month warranty. Warranty starts on the delivery date.
 ## What is covered
 Manufacturing defects, charging failure under normal use, and loose or broken connectors caused by material defects are covered. Accidental damage, water damage and unauthorized repair are not covered.
 ## Making a claim
@@ -213,7 +385,7 @@ Contact support with the order number and a short video showing the fault. Appro
 
 # 保修政策
 ## 保修期限
-磁吸充电宝保修 18 个月。氮化镓充电器保修 24 个月。编织数据线保修 12 个月。保修期自签收日起算。
+磁吸充电宝（PB-MAG-10000）保修 18 个月。氮化镓充电器（CH-GAN-65W）保修 24 个月。编织数据线（CB-BRAID-2M）保修 12 个月。无线降噪耳机（EB-ANC-PRO）保修 12 个月。智能手表 S2（SW-FIT-S2）保修 12 个月。三合一磁吸充电座（ST-MAG-3IN1）保修 18 个月。USB-C 七合一扩展坞（HB-USBC-7IN1）保修 18 个月。便携蓝牙音箱（SP-BT-MINI）保修 12 个月。保修期自签收日起算。
 ## 保修范围
 制造缺陷、正常使用下无法充电、材料缺陷导致的接口松动或损坏在保修范围内。意外损坏、进水、私自维修不在保修范围内。
 ## 申请保修
@@ -221,7 +393,7 @@ Contact support with the order number and a short video showing the fault. Appro
 
 # Política de garantía
 ## Periodos de garantía
-La batería magnética tiene 18 meses de garantía. El cargador GaN tiene 24 meses. El cable trenzado tiene 12 meses. La garantía comienza en la fecha de entrega.
+La batería magnética (PB-MAG-10000) tiene 18 meses de garantía. El cargador GaN (CH-GAN-65W) tiene 24 meses. El cable trenzado (CB-BRAID-2M) tiene 12 meses. Los auriculares ANC (EB-ANC-PRO) tienen 12 meses. El reloj inteligente S2 (SW-FIT-S2) tiene 12 meses. La estación de carga 3 en 1 (ST-MAG-3IN1) tiene 18 meses. El concentrador USB-C 7 en 1 (HB-USBC-7IN1) tiene 18 meses. El altavoz Bluetooth (SP-BT-MINI) tiene 12 meses. La garantía comienza en la fecha de entrega.
 ## Cobertura
 Cubre defectos de fabricación y fallos de carga en uso normal. No cubre daños accidentales, daños por agua ni reparaciones no autorizadas.
 ## Reclamar la garantía

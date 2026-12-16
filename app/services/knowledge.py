@@ -226,6 +226,13 @@ SYNONYMS = {
     "弯折": ["bend", "tests"], "重量": ["weight"], "容量": ["capacity"],
     "无线": ["wireless"], "有线": ["wired"], "功率": ["output", "w"],
     "保吗": ["warranty", "covered"], "覆盖": ["covered"],
+    # 新品目录（耳机/手表/充电座/扩展坞/音箱）中西语 -> 英文文档词
+    "耳机": ["earbuds"], "降噪": ["anc", "noise", "cancellation"],
+    "手表": ["watch"], "音箱": ["speaker"], "扩展坞": ["hub"],
+    "充电座": ["charging", "station"], "防水": ["waterproof", "water", "resistant"],
+    "续航": ["playtime", "battery", "lasts"], "游泳": ["swimming", "swim"],
+    "auriculares": ["earbuds"], "reloj": ["watch"], "altavoz": ["speaker"],
+    "concentrador": ["hub"], "nadar": ["swimming"], "autonomia": ["playtime", "battery"],
 }
 
 
@@ -240,6 +247,16 @@ _PRODUCT_ALIASES = [
      ("gan charger", "氮化镓充电器")),
     ({"cable", "据线", "编织"},
      ("cable", "数据线")),
+    ({"earbuds", "auriculares", "降噪", "耳机"},
+     ("earbuds", "降噪耳机")),
+    ({"智能", "手表", "reloj"},
+     ("smart fitness watch", "智能手表")),
+    ({"station", "电座", "三合"},
+     ("charging station", "充电座")),
+    ({"hub", "扩展", "展坞", "concentrador"},
+     ("usb-c hub", "扩展坞")),
+    ({"speaker", "音箱", "altavoz"},
+     ("speaker", "蓝牙音箱")),
 ]
 
 

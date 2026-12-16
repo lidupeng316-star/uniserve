@@ -31,7 +31,7 @@ def login(client, email="admin@demo.uniserve", password="demo123456"):
 def test_seed_knowledge_and_search(client):
     headers = login(client)
     docs = client.get("/api/knowledge/docs", headers=headers).json()
-    assert len(docs) >= 8
+    assert len(docs) >= 13
     assert all(d["chunk_count"] > 0 for d in docs)
 
     resp = client.post(
@@ -143,3 +143,43 @@ def test_knowledge_tenant_isolation(client):
     )
     assert resp.status_code == 404
     assert client.get("/api/knowledge/docs").status_code == 401
+
+
+def test_catalog_v2_new_products_qa_and_idempotent_upgrade(client):
+    """目录 v2：8 产品/13 文档，新品三语问答带引用，老库补齐幂等。"""
+    headers = login(client)
+    docs = client.get("/api/knowledge/docs", headers=headers).json()
+    titles = [d["title"] for d in docs]
+    for name in ["降噪耳机", "智能手表", "充电座", "扩展坞", "蓝牙音箱"]:
+        assert any(name in t for t in titles), name
+
+    en = client.post(
+        "/api/qa/ask",
+        json={"question": "Does the 7-in-1 USB-C hub support 4K@60Hz HDMI?"},
+        headers=headers,
+    ).json()
+    assert not en["needs_human"] and "4k@60hz" in en["answer"].lower()
+    assert any("扩展坞" in c["doc_title"] for c in en["citations"])
+
+    zh = client.post(
+        "/api/qa/ask",
+        json={"question": "三合一磁吸充电座是充电宝吗？能不插电用吗？"},
+        headers=headers,
+    ).json()
+    assert not zh["needs_human"] and "没有内置电池" in zh["answer"]
+
+    es = client.post(
+        "/api/qa/ask",
+        json={"question": "¿El altavoz Bluetooth portátil es IPX7?"},
+        headers=headers,
+    ).json()
+    assert not es["needs_human"] and "ipx7" in es["answer"].lower()
+
+    # 补齐函数重复调用不重复种产品/文档（标记防重入）
+    from app.catalog_seed import seed_catalog_v2_if_needed
+    from app.db import SessionLocal
+
+    with SessionLocal() as db:
+        assert seed_catalog_v2_if_needed(db) is False
+    products = client.get("/api/products", headers=headers).json()
+    assert len(products) == 8
