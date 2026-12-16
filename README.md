@@ -25,6 +25,46 @@ UniServe says so and hands off to a human instead of hallucinating.
 
 完整蓝图见 [BLUEPRINT.md](BLUEPRINT.md)，设计系统见 [DESIGN.md](DESIGN.md)。
 
+## 界面与效果
+
+以下均为本地种子演示数据下的真实界面截图，不含真实客户数据。
+
+### 网页客服组件
+
+![网页客服组件演示](design/screenshots/stage1/widget-desktop-1440.png)
+
+买家用英文、中文或西语提问，AI 依据商家知识库回复并标注引用，答不上来时转人工。
+
+### 知识库管理与检索测试
+
+![知识库管理与检索测试](design/screenshots/stage1/knowledge-desktop-1440.png)
+
+产品资料、政策与 FAQ 入库后可直接做检索测试，查看回复草稿、置信度、引用与各片段的融合分数。
+
+### 人工工作台
+
+![人工工作台：紧急度队列与转人工摘要](design/screenshots/stage3/workbench-desktop-1440.png)
+
+待人工会话按紧急度排队，右侧 AI 摘要汇总买家诉求、已查信息、卡点与建议动作，方便人工接手。
+
+### 数据分析
+
+![数据分析面板](design/screenshots/stage3/analytics-desktop-1440.png)
+
+独立解决率、转人工率、草稿采纳率、会话量趋势与意图分布一屏可见，拒答问题自动汇成知识缺口待补清单。
+
+### 设置中心
+
+![设置中心：自动回复策略与演示站](design/screenshots/stage5/settings-desktop-1440.png)
+
+自动回复策略、影子模式、按意图放开清单与置信度阈值都做成开关和字段；默认本地抽取式生成、成本为 0，未接真实大模型时如实标注。
+
+### 渠道接入
+
+![渠道接入：五渠道状态如实标注](design/screenshots/stage5/channels-desktop-1440.png)
+
+网页客服组件已就绪，邮件、Shopify、WhatsApp、亚马逊等渠道未配真实密钥时明确标注为模拟/预留，不冒充已接通。
+
 ## 一键启动 / Quick start
 
 ```bash
