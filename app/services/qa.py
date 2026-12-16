@@ -239,7 +239,9 @@ def answer_question(
     if provider == "openai_compatible" and re.search(
             r"没有可靠|无可靠|没有找到[^。]{0,20}信息|超出[^。]{0,12}范围|"
             r"don't have reliable|no reliable information|"
-            r"no tengo información confiable|not in (our|the) (product )?materials|"
+            r"do(es)? not provide (specific )?information|"
+            r"no tengo información|not in (our|the) (product )?materials|"
+            r"en los materiales|in the (product )?materials provided|"
             r"资料里没有|资料中没有|无法提供[^。]{0,12}(信息|资料)", answer, re.I):
         return finish(
             _REFUSAL.get(language, _REFUSAL["en"]),

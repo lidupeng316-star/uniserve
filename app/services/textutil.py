@@ -88,6 +88,11 @@ for _phrase in (
 QUERY_STOP_TERMS.update({
     "please", "exactly", "precisely", "confirm", "check", "tell",
     "por", "favor", "exactamente", "confirma", "ejemplo",
+    # 西语提问功能词：不计入覆盖率分母（tiene/puede 在文档里到处
+    # 都是，会把问不存在属性的问题覆盖率抬过门槛）
+    "tiene", "tienen", "hay", "puede", "pueden", "cuanto", "cuanta",
+    "cuando", "donde", "como", "cual", "quiero", "hola", "gracias",
+    "consulta", "rapida", "verifica", "responde", "precision",
 })
 
 

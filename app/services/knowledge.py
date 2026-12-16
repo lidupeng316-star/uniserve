@@ -171,7 +171,76 @@ SYNONYMS = {
     "processing": ["processed"], "orders": ["order"],
     "returns": ["return"], "refunds": ["refund"], "months": ["month"],
     "supports": ["support"], "charges": ["charge"],
+    # 跨语言查询扩展（500 题第三轮校准）：知识文档以英文为主、
+    # 中西语段落不全（西语段缺充电时长/认证/快递等节），西语/中文
+    # 提问词面与文档对不上会被置信门误杀。把高频产品/属性/政策词
+    # 映射到文档用词，检索与覆盖率共用（expand_terms）。
+    # 西语 -> 英文文档词
+    "carga": ["charging", "charge"], "cargar": ["charge", "charging"],
+    "recargarse": ["recharge"], "recarga": ["recharge"],
+    "adaptador": ["adapter"], "tarda": ["takes", "hours"],
+    "inalambrica": ["wireless"], "salida": ["output"],
+    "maxima": ["maximum", "up"], "limite": ["limit", "total", "never"],
+    "puertos": ["ports"], "puerto": ["port"],
+    "certificaciones": ["certification", "certified", "ce", "fcc"],
+    "certificacion": ["certification", "certified"],
+    "entrega": ["delivery"], "expres": ["expedited"],
+    "dias": ["days"], "precio": ["costs", "price"],
+    "garantia": ["warranty"], "meses": ["month"],
+    "pesa": ["weight"], "peso": ["weight"],
+    "flexiones": ["bend", "tests"], "ejemplo": ["example"],
+    "portatil": ["laptop"], "movil": ["phone"],
+    "envio": ["shipping"], "envia": ["envian", "ship"],
+    "envian": ["ship", "shipping"], "stock": ["in-stock"],
+    "plazo": ["lead", "days"], "mayorista": ["wholesale"],
+    "minimo": ["minimum", "units", "starts"],
+    "cambiar": ["change"], "direccion": ["address"],
+    "reparto": ["delivery"], "facturada": ["checked", "baggage"],
+    "facturarse": ["checked", "baggage"], "volar": ["airline", "luggage"],
+    "equipaje": ["luggage"], "mano": ["hand"],
+    "capacidad": ["capacity"], "longitud": ["length"],
+    "voltaje": ["voltage"], "entrada": ["input"],
+    "devolucion": ["return", "returns"], "reembolso": ["refund"],
+    "pedido": ["order"], "descuento": ["discount"],
+    "factura": ["invoice"], "rapida": ["fast"],
+    # 英文口语/复数 -> 文档词
+    "certifications": ["certification", "certified"],
+    "certified": ["certification"], "count": ["tests", "passed"],
+    "fee": ["costs"], "threshold": ["over", "below", "free"],
+    "below": ["below", "costs"], "cabin": ["hand", "luggage"],
+    "checked": ["checked", "baggage"], "dots": ["led"],
+    "level": ["level", "remaining"], "express": ["expedited"],
+    "warranty": ["warranty"], "bend": ["bend", "tests"],
+    # 中文 -> 英文文档词（政策类文档英文段更全）
+    "保修": ["warranty"], "充电器": ["charger"], "充电宝": ["power", "bank"],
+    "数据线": ["cable"], "退款": ["refund"], "退货": ["return", "returns"],
+    "工作日": ["business", "days"], "拆修": ["unauthorized", "repair"],
+    "拆开": ["unauthorized", "repair"], "自己": ["unauthorized"],
+    "坏了": ["defective", "stops", "working"], "故障": ["defective"],
+    "发货": ["ship", "processed"], "处理": ["processed", "processing"],
+    "免运费": ["free", "over"], "运费": ["costs", "shipping"],
+    "批发": ["wholesale"], "起订": ["units", "minimum"],
+    "地址": ["address"], "派送": ["delivery"], "拒收": ["refuse", "refund"],
+    "认证": ["certification", "certified"], "航空": ["airline"],
+    "托运": ["checked", "baggage"], "登机": ["hand", "luggage"],
+    "弯折": ["bend", "tests"], "重量": ["weight"], "容量": ["capacity"],
+    "无线": ["wireless"], "有线": ["wired"], "功率": ["output", "w"],
+    "保吗": ["warranty", "covered"], "覆盖": ["covered"],
 }
+
+
+# 产品别名 -> 文档标题特征：问某产品时给该产品文档加权，避免
+# 同类规格词（salida máxima/output）把另一产品片段顶到第一，
+# 生成层再把数值串到所问产品上（500 题第三轮：西语问充电宝
+# 无线输出，充电器 65W 片段排第一）。
+_PRODUCT_ALIASES = [
+    ({"bateria", "power", "bank", "电宝", "磁吸"},
+     ("power bank", "充电宝")),
+    ({"cargador", "gan", "氮化", "化镓"},
+     ("gan charger", "氮化镓充电器")),
+    ({"cable", "据线", "编织"},
+     ("cable", "数据线")),
+]
 
 
 def search(
@@ -227,9 +296,16 @@ def search(
         heading_terms = set(tokenize(chunk.heading + " " + chunk.doc.title))
         title_boost = 1 + 0.08 * len(heading_terms & set(q_tf))
         lang_boost = 1.15 if chunk.language == q_lang else 1.0
+        product_boost = 1.0
+        title_lower = chunk.doc.title.lower()
+        for aliases, title_marks in _PRODUCT_ALIASES:
+            if aliases & set(q_tf) and any(
+                    mark in title_lower for mark in title_marks):
+                product_boost = 1.3
+                break
         scored.append({
             "chunk": chunk, "bm25": bm25, "cosine": cosine,
-            "boost": title_boost * lang_boost,
+            "boost": title_boost * lang_boost * product_boost,
         })
 
     if not scored:
@@ -239,8 +315,34 @@ def search(
         s["score"] = (0.55 * s["bm25"] / max_bm25 + 0.45 * s["cosine"]) * s["boost"]
     scored.sort(key=lambda s: s["score"], reverse=True)
 
+    # 文档多样性上限（仅多产品对比题）：同一文档最多占 3 个名额
+    # （500 题第三轮：对比题 top5 全是充电宝片段，数据线文档没进
+    # 上下文，生成层只能把充电宝 20W 串到数据线上）。单产品问题
+    # 不限——规格片段常排在同文档第 4/5 位，限了会误杀覆盖率。
+    matched_products = sum(
+        1 for aliases, _ in _PRODUCT_ALIASES if aliases & set(q_tf))
+    if matched_products >= 2:
+        selected: list[dict] = []
+        per_doc: Counter = Counter()
+        for s in scored:
+            if len(selected) >= top_k:
+                break
+            if per_doc[s["chunk"].doc_id] >= 3:
+                continue
+            selected.append(s)
+            per_doc[s["chunk"].doc_id] += 1
+        if len(selected) < top_k:
+            for s in scored:
+                if len(selected) >= top_k:
+                    break
+                if s not in selected:
+                    selected.append(s)
+        selected.sort(key=lambda s: s["score"], reverse=True)
+    else:
+        selected = scored[:top_k]
+
     results = []
-    for s in scored[:top_k]:
+    for s in selected:
         c: KnowledgeChunk = s["chunk"]
         results.append({
             "chunk_id": c.id,
