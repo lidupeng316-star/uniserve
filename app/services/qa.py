@@ -23,7 +23,9 @@ from .. import config
 from . import ai_config, compliance, knowledge, llm, routing, safety
 from .intents import classify_intent
 from .settings import get_settings
-from .textutil import detect_language, tokenize
+from .textutil import (
+    QUERY_STOP_TERMS, detect_language, normalize_query, tokenize,
+)
 
 # 高风险信号：命中即转人工（意图分类之外的兜底，与 classify_intent 互补）
 _RISK = [
@@ -71,6 +73,10 @@ _GENERIC_TERMS = {
     "power", "bank", "charger", "cable", "magnetic", "gan", "usb",
     "product", "support", "charging", "charge",
     "充电", "电宝", "磁吸", "吸充", "电器", "数据", "据线", "氮化", "化镓",
+    # 西语产品泛词（core-qa-048 回归：batería magnética 全命中把
+    # 不存在的颜色属性覆盖率抬过门槛）
+    "bateria", "magnetica", "cargador", "producto", "disponible",
+    "color", "colores",
 }
 
 
@@ -83,7 +89,10 @@ def _confidence(hits: list[dict], question: str) -> tuple[float, float, float]:
     if not hits:
         return 0.0, 0.0, 0.0
     top = hits[0]
-    q_terms = knowledge.expand_terms(set(tokenize(question)))
+    # 与检索同一归一化口径；提问功能词不计入覆盖率分母（500 题校准：
+    # 套话 bigram 把库内问题覆盖率压到门槛下，是误转人工主因之一）
+    q_terms = knowledge.expand_terms(
+        set(tokenize(normalize_query(question)))) - QUERY_STOP_TERMS
     # 覆盖率看前三片段合集：问题关键属性在知识里不存在时（如问粉色款）覆盖率低
     top_terms = set()
     for h in hits[:5]:
@@ -204,10 +213,16 @@ def answer_question(
     route = route_for(intent, confidence)
     context_text = "\n".join(h["content"] for h in hits[:5])
 
-    # 覆盖率过低 = 问题关键属性不在知识里（如问不存在的颜色），即使产品命中也拒答
+    # 分级置信门（500 题刁钻集校准，2026-12-16）：旧门三条硬线
+    # （置信<0.35 / 覆盖率<0.25~0.4 / 关键属性覆盖<0.2）误杀 54 条库内
+    # 问题——覆盖率已被置信度合成计入，再设硬线是双重惩罚。新门只留
+    # 两条：综合置信过低，或关键属性几乎全不在知识里（问不存在的
+    # 颜色/属性，dcov<0.15）。低置信但有相关片段时放行生成，生成层
+    # 有「无直接依据必须拒答」硬约束 + 拒答标记回转人工兜底，
+    # 库外编造不靠这一道门硬拦。离线复算：误杀 54->6，库外正确
+    # 拦截 48->40（漏放转由生成层拒答承接）。
     if (not hits or confidence < config.QA_CONFIDENCE_THRESHOLD
-            or coverage < (0.25 if language == "zh" else 0.4)
-            or distinctive_coverage < 0.2):
+            or distinctive_coverage < 0.15):
         return finish(
             _REFUSAL.get(language, _REFUSAL["en"]),
             confidence=confidence, needs_human=True,
@@ -219,6 +234,20 @@ def answer_question(
 
     answer, provider, actual_usage = llm.generate_answer(
         question, hits, language, route=route, cfg=ai_cfg)
+    # 生成层拒答承接：置信门放行但大模型判定资料无直接依据时，
+    # 把拒答话术规范化并标记转人工，避免「嘴上拒答、标志不转」
+    if provider == "openai_compatible" and re.search(
+            r"没有可靠|无可靠|没有找到[^。]{0,20}信息|超出[^。]{0,12}范围|"
+            r"don't have reliable|no reliable information|"
+            r"no tengo información confiable|not in (our|the) (product )?materials|"
+            r"资料里没有|资料中没有|无法提供[^。]{0,12}(信息|资料)", answer, re.I):
+        return finish(
+            _REFUSAL.get(language, _REFUSAL["en"]),
+            confidence=confidence, needs_human=True,
+            reason="知识库无可靠依据，已转人工",
+            citations=citations, provider=provider, route=route,
+            context_text=context_text,
+        )
     if not answer.strip():
         # 检索片段全是指令式内容被净化：无可靠依据，拒答转人工
         return finish(

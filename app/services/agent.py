@@ -323,6 +323,21 @@ def handle_message(
             "session_key": session_key, "turn_count": sess.turn_count,
         }
 
+    # 多轮改口（500 题校准）：已转人工后买家明确纠正并提出新的产品
+    # 问题（「不对，我问氮化镓保修几个月？别答充电宝」），按最新意图
+    # 重新处理，不困死在 handoff。安全类 handoff（注入/合规）不退出，
+    # 高风险意图本身也不因改口自动处理——新意图必须是产品/通用问答。
+    _CORRECTION = re.compile(
+        r"不对|不是这个|改问|别答|我说的是|问的是|actually|no,? i mean|"
+        r"meant|perdón,? pregunto", re.I)
+    if (sess.state == AgentState.HANDOFF.value and not reset
+            and sess.intent not in ("prompt_injection", "compliance_risk")
+            and _CORRECTION.search(message)
+            and classify_intent(message)[0] in ("product_info", "general_qa")):
+        transition(AgentState.INTENT, "buyer_correction_new_question")
+        sess.fail_count = 0
+        slots.pop("reason", None)
+
     # 已转人工：保持 handoff，不再自动处理（人工接管后由商家回复）
     if sess.state == AgentState.HANDOFF.value and not reset:
         return finish(_t("handoff", lang), intent=sess.intent or "handoff",

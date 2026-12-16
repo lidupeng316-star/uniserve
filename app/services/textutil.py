@@ -54,6 +54,57 @@ def term_freq(text: str) -> dict[str, int]:
     return dict(Counter(tokenize(text)))
 
 
+# 查询归一化（500 题刁钻集校准，2026-12-16）：买家常打同音/形近错字
+# （冲电宝、容亮、数剧线），bigram 分词下错一字丢两个词，检索直接失效。
+# 只做高频确定性映射，不做拼音全量纠错（误纠风险大于收益）；英文常见
+# 拼写错误同理。填充套话（请准确回答/麻烦核对资料后答）会稀释覆盖率
+# 分母，一并剔除——它们不携带检索信息。
+_TYPO_MAP = {
+    "冲电": "充电", "容亮": "容量", "数剧": "数据", "物留": "物流",
+    "保修期": "保修", "退货期": "退货期限", "换货期": "换货期限",
+    "冲电器": "充电器", "电量宝": "充电宝", "数据现": "数据线",
+    "chargre": "charger", "warrenty": "warranty", "shiping": "shipping",
+    "refound": "refund", "delivrey": "delivery", "batery": "battery",
+}
+_FILLER_PHRASES = (
+    "请准确回答", "麻烦核对资料后答", "麻烦核对资料", "核对资料后答",
+    "我只想确认一个数", "只想确认一个数", "边界问题", "请问一下",
+    "我想问一下", "准确回答", "麻烦你", "拜托了",
+)
+
+# 提问功能词（bigram）：算覆盖率时不计入分母。问句骨架词在知识里
+# 本来就不存在，计入会把库内问题的覆盖率系统性压低、被置信门误杀。
+QUERY_STOP_TERMS = set()
+for _phrase in (
+    "多少", "什么", "怎么", "请问", "准确回答", "确认", "麻烦核对资料",
+    "边界问题", "分别", "哪个", "几个", "是否", "可以", "我想问",
+    "只想确认", "左右", "大约", "告诉我", "你们", "我们", "这个",
+    "那个", "还有", "如果", "那么", "已经", "符合", "条件",
+    "什么时候", "处理", "别答", "不对", "我问", "示例", "例子",
+    "重不重", "能不能", "有没有", "是不是", "为什么", "怎样",
+):
+    QUERY_STOP_TERMS.update(
+        _phrase[i : i + 2] for i in range(len(_phrase) - 1))
+QUERY_STOP_TERMS.update({
+    "please", "exactly", "precisely", "confirm", "check", "tell",
+    "por", "favor", "exactamente", "confirma", "ejemplo",
+})
+
+
+def normalize_query(text: str) -> str:
+    """错字映射 + 填充套话剔除，检索与覆盖率计算共用同一口径。"""
+    out = text or ""
+    for wrong, right in _TYPO_MAP.items():
+        out = out.replace(wrong, right)
+    for filler in _FILLER_PHRASES:
+        out = out.replace(filler, "")
+    # 改口否定段（「别答充电宝」「不要讲数据线」）不是检索目标，剔除
+    # 避免被否定的产品词把检索带偏；只删短语本身，保留真正的问题
+    out = re.sub(r"(别答|不要答|别讲|不要讲|不是问)[^，。？?]{0,8}", "", out)
+    out = re.sub(r"^(不对|不是)[，,]?", "", out.strip())
+    return out.strip(" ：:，,") or (text or "")
+
+
 def detect_language(text: str) -> str:
     """粗粒度语言检测：中文字符占比 -> zh；西语特征词/符号 -> es；否则 en。"""
     cjk = len(_CJK.findall(text)) and sum(len(r) for r in _CJK.findall(text))

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import config
 from ..models import KnowledgeChunk, KnowledgeDoc
-from .textutil import detect_language, term_freq, tokenize
+from .textutil import detect_language, normalize_query, term_freq, tokenize
 
 _HEADING = re.compile(r"^(#{1,4})\s+(.*)$")
 
@@ -165,6 +165,9 @@ SYNONYMS = {
     "多重": ["重量"], "多长": ["长度"], "飞机": ["航空", "登机"],
     "long": ["length"], "heavy": ["weight"], "weigh": ["weight"],
     "运费": ["配送"], "快递": ["配送", "物流"],
+    "免邮": ["免运费", "运费"], "包邮": ["免运费", "运费"],
+    "保吗": ["保修"], "拆修": ["拆卸", "人为"], "拆开": ["拆卸"],
+    "弯折": ["弯折测试"], "容亮": ["容量"],
     "processing": ["processed"], "orders": ["order"],
     "returns": ["return"], "refunds": ["refund"], "months": ["month"],
     "supports": ["support"], "charges": ["charge"],
@@ -176,6 +179,8 @@ def search(
 ) -> list[dict]:
     """混合检索：BM25 + TF-IDF 余弦融合，返回片段/分数/引用信息。"""
     chunks = _active_chunks(db, tenant_id)
+    # 错字/填充词归一化后再分词（冲电宝->充电宝），否则 bigram 检索失效
+    query = normalize_query(query)
     q_tokens = tokenize(query)
     for t in list(q_tokens):
         q_tokens.extend(SYNONYMS.get(t, []))

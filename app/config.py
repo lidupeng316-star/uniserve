@@ -15,7 +15,9 @@ TOKEN_TTL_SECONDS = int(os.environ.get("UNISERVE_TOKEN_TTL", "86400"))
 # 切分与置信度门控（新规则进配置，不写死在引擎里）
 KB_CHUNK_SIZE = int(os.environ.get("UNISERVE_KB_CHUNK_SIZE", "700"))
 KB_CHUNK_OVERLAP = int(os.environ.get("UNISERVE_KB_CHUNK_OVERLAP", "80"))
-QA_CONFIDENCE_THRESHOLD = float(os.environ.get("UNISERVE_QA_THRESHOLD", "0.35"))
+# 500 题刁钻集校准（2026-12-16）：0.35 误杀过多库内问题，降至 0.30
+# 并配合分级门（关键属性覆盖硬线 + 生成层拒答兜底），见 services/qa.py
+QA_CONFIDENCE_THRESHOLD = float(os.environ.get("UNISERVE_QA_THRESHOLD", "0.30"))
 # 网页客服组件演示绑定的租户（公开问答端点只服务该租户；设 0 关闭）
 WIDGET_TENANT_ID = int(os.environ.get("UNISERVE_WIDGET_TENANT_ID", "1"))
 
