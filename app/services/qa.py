@@ -199,6 +199,7 @@ def answer_question(
 
     def finish(answer: str, *, confidence: float, needs_human: bool,
                reason: str | None, citations: list, provider: str,
+               answer_and_handoff: bool = False,
                route: dict, context_text: str = "",
                security: dict | None = None,
                compliance_result: dict | None = None) -> dict:
@@ -222,6 +223,8 @@ def answer_question(
             "intent": intent,
             "confidence": confidence,
             "needs_human": needs_human,
+            # 答+转双标：实质作答同时标转人工跟进（批发等高风险）
+            "answer_and_handoff": bool(answer_and_handoff and needs_human),
             "reason": reason,
             "citations": citations,
             "provider": provider,
@@ -348,7 +351,9 @@ def answer_question(
 
     return finish(
         answer, confidence=confidence,
-        needs_human=risk_reason is not None, reason=risk_reason,
+        needs_human=risk_reason is not None or intent == "wholesale",
+        reason=risk_reason or ("批发询盘，需人工报价" if intent == "wholesale" else None),
+        answer_and_handoff=risk_reason is not None or intent == "wholesale",
         citations=citations, provider=provider, route=route,
         context_text=context_text, compliance_result=compliance_result,
     )
