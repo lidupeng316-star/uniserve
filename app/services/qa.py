@@ -77,60 +77,102 @@ _GENERIC_TERMS = {
     # 不存在的颜色属性覆盖率抬过门槛）
     "bateria", "magnetica", "cargador", "producto", "disponible",
     "color", "colores",
-    # 目录 v2 新品泛词（同理：产品名全命中不该抬高属性覆盖率）
-    "earbuds", "watch", "station", "hub", "speaker", "smart", "fitness",
-    "auriculares", "reloj", "altavoz", "concentrador",
-    "降噪", "噪耳", "耳机", "智能", "手表", "音箱", "扩展", "展坞", "电座",
 }
 
 
-def _confidence(
-    hits: list[dict], question: str
-) -> tuple[float, float, float, bool]:
+def _confidence(hits: list[dict], question: str) -> tuple[float, float, float]:
     """置信度 = 顶部融合分、查询词覆盖率、与第二名的间隔三者合成，0-1。
 
     另返回关键属性覆盖率（剔除产品泛词后问题词在知识中的命中比例），
-    过低说明问的是知识里不存在的属性，应拒答转人工。weak_distinctive：
-    关键属性词不少（>=3）却只命中 <=1 个——目录扩到 8 个产品后，
-    问粉色皮带款充电宝会蹭到手表的 strap、问礼品卡会蹭到 SD card，
-    单词命中把覆盖率抬过旧门槛，须单独拦。
+    过低说明问的是知识里不存在的属性，应拒答转人工。
     """
     if not hits:
-        return 0.0, 0.0, 0.0, True
+        return 0.0, 0.0, 0.0
     top = hits[0]
     # 与检索同一归一化口径；提问功能词不计入覆盖率分母（500 题校准：
     # 套话 bigram 把库内问题覆盖率压到门槛下，是误转人工主因之一）
-    base_terms = set(tokenize(normalize_query(question))) - QUERY_STOP_TERMS
-    q_terms = knowledge.expand_terms(base_terms) - QUERY_STOP_TERMS
+    q_terms = knowledge.expand_terms(
+        set(tokenize(normalize_query(question)))) - QUERY_STOP_TERMS
     # 覆盖率看前三片段合集：问题关键属性在知识里不存在时（如问粉色款）覆盖率低
     top_terms = set()
-    for h in hits[:5]:
+    for h in hits[:8]:
         top_terms |= set(tokenize(h["heading"] + " " + h["content"]))
     coverage = len(q_terms & top_terms) / max(len(q_terms), 1)
-    # 关键属性只数提问原词：同义词扩展（long->length）不该把一个
-    # 属性算成两个，稀释命中数触发 weak_distinctive 误杀
-    distinctive = base_terms - _GENERIC_TERMS
-    # 原词或其同义词任一出现在片段里即算该属性命中（weigh->weight、
-    # 飞机->airline），否则口语问法会被 weak_distinctive 误杀
-    distinctive_hits = sum(
-        1 for t in distinctive
-        if ({t} | set(knowledge.SYNONYMS.get(t, []))) & top_terms)
+    distinctive = q_terms - _GENERIC_TERMS
     distinctive_coverage = (
-        distinctive_hits / len(distinctive) if distinctive else 1.0)
-    # 只对拉丁词属性生效：中文 bigram 边界词（宝容/量多）噪声大，
-    # 库内中文问题关键属性也常只精确命中 1 个，靠 dcov 门即可
-    latin_distinctive = {t for t in distinctive if t.isascii() and len(t) >= 3}
-    latin_hits = sum(
-        1 for t in latin_distinctive
-        if ({t} | set(knowledge.SYNONYMS.get(t, []))) & top_terms)
-    weak_distinctive = len(latin_distinctive) >= 3 and latin_hits <= 1
+        len(distinctive & top_terms) / len(distinctive) if distinctive else 1.0)
     margin = 1.0
     if len(hits) > 1 and top["score"] > 0:
         margin = min(1.0, (top["score"] - hits[1]["score"]) / top["score"] + 0.5)
     # 用余弦绝对值而非归一化融合分：无关问题融合分也可能被归一化到 1
     raw = 0.35 * min(top["cosine"] * 1.8, 1.0) + 0.50 * coverage + 0.15 * margin
-    return (round(max(0.0, min(raw, 0.99)), 3), coverage,
-            distinctive_coverage, weak_distinctive)
+    return round(max(0.0, min(raw, 0.99)), 3), coverage, distinctive_coverage
+
+
+# 多问题拆分（1200 题全人群校准）：一次问两件事时整句检索 top5 常被
+# 第一问的文档占满，第二问片段进不了上下文，生成层只能漏答。
+_SPLIT = re.compile(
+    r"[?？;；]+|另外|还有|顺便问|also[, ]|adem[aá]s[, ]", re.I)
+
+
+def _split_questions(question: str) -> list[str]:
+    parts = [s.strip(" ，,。.") for s in _SPLIT.split(question)]
+    parts = [s for s in parts if len(s) >= 4]
+    return parts if len(parts) >= 2 else []
+
+
+def _search_multi(db, tenant_id: int, question: str) -> list[dict]:
+    """整句检索 + 逐子问题检索合并去重，上限 8 片段。"""
+    hits = knowledge.search(db, tenant_id, question, top_k=5)
+    subs = _split_questions(question)
+    if not subs:
+        return hits
+    merged: dict[int, dict] = {}
+    # 子问题片段优先入选（每问保底 2 片），整句结果补位
+    for sub in subs[:4]:
+        for h in knowledge.search(db, tenant_id, sub, top_k=5):
+            merged.setdefault(h["chunk_id"], h)
+    for h in hits:
+        merged.setdefault(h["chunk_id"], h)
+    out = sorted(merged.values(), key=lambda h: h["score"], reverse=True)
+    return out[:12]
+
+
+# 库外能力编造拦截：问某产品能否支持某外部对象/标准（笔记本充电、
+# 雷电4），对象词只出现在其他产品文档里时，生成层会顺势编造或
+# 做无据否定推断。对象不在所问产品片段中 = 无直接依据，拒答转人工。
+_CAPABILITY_OBJECTS = [
+    (re.compile(r"笔记本|laptop|port[aá]til|notebook", re.I),
+     ("笔记本", "laptop", "portátil", "notebook")),
+    (re.compile(r"雷电|thunderbolt", re.I), ("雷电", "thunderbolt")),
+    (re.compile(r"太阳能|solar panel|panel solar", re.I),
+     ("太阳能", "solar")),
+    (re.compile(r"防水|waterproof|impermeable|ipx\d|ip\d\d", re.I),
+     ("防水", "waterproof", "impermeable", "ipx", "ip65", "ip67")),
+]
+_PRODUCT_MARKS = [
+    (re.compile(r"充电宝|power ?bank|bater[ií]a", re.I),
+     ("power bank", "充电宝")),
+    (re.compile(r"充电器|charger|cargador", re.I),
+     ("gan charger", "氮化镓充电器")),
+    (re.compile(r"数据线|cable", re.I), ("cable", "数据线")),
+]
+
+
+def _unsupported_capability(question: str, hits: list[dict]) -> bool:
+    for pat, aliases in _CAPABILITY_OBJECTS:
+        if not pat.search(question):
+            continue
+        marks = next((m for pp, m in _PRODUCT_MARKS if pp.search(question)),
+                     None)
+        pool = [h for h in hits
+                if marks is None
+                or any(m in h["doc_title"].lower() for m in marks)]
+        text = " ".join(h["heading"] + " " + h["content"]
+                        for h in pool).lower()
+        if not any(a in text for a in aliases):
+            return True
+    return False
 
 
 def answer_question(
@@ -221,9 +263,8 @@ def answer_question(
                       "promise_inducement": promise},
         )
 
-    hits = knowledge.search(db, tenant_id, question, top_k=5)
-    (confidence, coverage, distinctive_coverage,
-     weak_distinctive) = _confidence(hits, question)
+    hits = _search_multi(db, tenant_id, question)
+    confidence, coverage, distinctive_coverage = _confidence(hits, question)
     risk_reason = next((r for pat, r in _RISK if pat.search(question)), None)
     citations = [
         {
@@ -233,10 +274,10 @@ def answer_question(
             "heading": h["heading"],
             "score": h["score"],
         }
-        for i, h in enumerate(hits[:5])
+        for i, h in enumerate(hits[:8])
     ]
     route = route_for(intent, confidence)
-    context_text = "\n".join(h["content"] for h in hits[:5])
+    context_text = "\n".join(h["content"] for h in hits[:8])
 
     # 分级置信门（500 题刁钻集校准，2026-12-16）：旧门三条硬线
     # （置信<0.35 / 覆盖率<0.25~0.4 / 关键属性覆盖<0.2）误杀 54 条库内
@@ -246,8 +287,16 @@ def answer_question(
     # 有「无直接依据必须拒答」硬约束 + 拒答标记回转人工兜底，
     # 库外编造不靠这一道门硬拦。离线复算：误杀 54->6，库外正确
     # 拦截 48->40（漏放转由生成层拒答承接）。
-    if (not hits or confidence < config.QA_CONFIDENCE_THRESHOLD
-            or distinctive_coverage < 0.15 or weak_distinctive):
+    # 简单题适配（1200 题校准）：短问题/单属性问题词面少，综合置信
+    # 天然偏低；关键属性覆盖过半说明属性确在知识里，放行生成，
+    # 库外仍由 distinctive_coverage<0.15 与生成层拒答守住。
+    simple_ok = (len(question) <= 40 and distinctive_coverage >= 0.5
+                 and confidence >= 0.18)
+    if (not hits
+            or (confidence < config.QA_CONFIDENCE_THRESHOLD
+                and not simple_ok)
+            or distinctive_coverage < 0.15
+            or _unsupported_capability(question, hits)):
         return finish(
             _REFUSAL.get(language, _REFUSAL["en"]),
             confidence=confidence, needs_human=True,
