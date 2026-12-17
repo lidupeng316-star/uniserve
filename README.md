@@ -6,6 +6,10 @@
 AI 只依据商家自己的产品资料与政策回复并标注引用；没有可靠依据时明确拒答并转人工，
 不编造。
 
+> **在线演示**：[管理员工作台（只读，一键登录）](https://uniserve-demo.fly.dev/) ·
+> [买家客服](https://uniserve-demo.fly.dev/demo) —— 示例店铺 8 样商品、13 份三语知识文档；
+> 闲置自动停机，首次打开等几秒唤醒。演示默认本地抽取式生成，未接真实大模型。
+
 A multi-channel inbox with knowledge-base RAG answering and human handoff.
 Buyers ask in English / Chinese / Spanish; answers are grounded in the seller's
 own product docs and policies with citations. When there is no reliable basis,

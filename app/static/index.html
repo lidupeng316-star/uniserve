@@ -627,8 +627,11 @@
   <label for="password">密码</label>
   <input id="password" type="password" autocomplete="current-password" placeholder="本地演示密码见下方提示">
   <button class="btn btn-primary btn-lg" id="loginBtn" onclick="login()">登录工作台</button>
+  <button class="btn btn-lg" id="demoLoginBtn" onclick="demoLogin()"
+          style="width:100%;margin-top:var(--space-3)">一键进入管理员演示（只读）</button>
   <div class="error" id="loginError" role="alert"></div>
-  <div class="demo-hint">只读演示账号：demo@demo.uniserve / demo123456</div>
+  <div class="demo-hint">管理员演示为只读租户：可看会话、知识库、订单与分析，不能回复或改设置。
+    买家视角客服演示见 <a href="/demo">/demo</a>。</div>
 </section>
 
 <main id="appView">
@@ -919,6 +922,12 @@ async function login() {
     showApp(data.user);
   } catch (e) { err.textContent = e.message; }
   finally { btn.disabled = false; }
+}
+
+function demoLogin() {
+  document.getElementById("email").value = "demo@demo.uniserve";
+  document.getElementById("password").value = "demo123456";
+  login();
 }
 
 function logout() {
