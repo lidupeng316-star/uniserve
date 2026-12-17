@@ -8,7 +8,7 @@ AI 只依据商家自己的产品资料与政策回复并标注引用；没有�
 
 > **在线演示**：[管理员工作台（只读，一键登录）](https://uniserve-demo.fly.dev/) ·
 > [买家客服](https://uniserve-demo.fly.dev/demo) —— 示例店铺 8 样商品、13 份三语知识文档；
-> 闲置自动停机，首次打开等几秒唤醒。演示默认本地抽取式生成，未接真实大模型。
+> 闲置自动停机，首次打开等几秒唤醒。演示站已接智谱 glm-4-flash（免费档）生成答复，带引用、库外拒答转人工；本地自部署默认抽取式、零费用，配环境变量即可接任意 OpenAI 兼容模型。
 
 A multi-channel inbox with knowledge-base RAG answering and human handoff.
 Buyers ask in English / Chinese / Spanish; answers are grounded in the seller's

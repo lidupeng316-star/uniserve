@@ -69,6 +69,13 @@ DEFAULT_CANNED_REPLIES = [
 
 
 def default_settings() -> dict:
+    # 环境变量已配外部大模型（provider+地址+密钥）时，默认路由直接走外部
+    # 模型，部署即生效；未配置时全本地抽取式、零费用（原行为不变）。
+    _ext = (config.LLM_PROVIDER == "openai_compatible"
+            and bool(config.LLM_BASE_URL and config.LLM_API_KEY))
+    _route_provider = "openai_compatible" if _ext else "local_extractive"
+    _route_model = (config.LLM_MODEL or "local-extractive-v1") if _ext \
+        else "local-extractive-v1"
     return {
         "queue_sort_enabled": config.QUEUE_SORT_ENABLED,
         "queue_risk_weight": 10.0,
@@ -84,15 +91,15 @@ def default_settings() -> dict:
         # 阶段 4：模型路由（默认全本地，零费用；接外部模型改 provider+模型名，
         # 密钥仍只走环境变量，未配置时路由自动落本地并在审计标注）
         "model_routing_enabled": True,
-        "model_route_default_provider": "local_extractive",
-        "model_route_default_model": "local-extractive-v1",
-        "model_route_complex_provider": "local_extractive",
-        "model_route_complex_model": "local-extractive-v1",
+        "model_route_default_provider": _route_provider,
+        "model_route_default_model": _route_model,
+        "model_route_complex_provider": _route_provider,
+        "model_route_complex_model": _route_model,
         "model_route_low_confidence_threshold": 0.65,
-        "model_route_low_confidence_provider": "local_extractive",
-        "model_route_low_confidence_model": "local-extractive-v1",
-        "model_route_spanish_provider": "local_extractive",
-        "model_route_spanish_model": "local-extractive-v1",
+        "model_route_low_confidence_provider": _route_provider,
+        "model_route_low_confidence_model": _route_model,
+        "model_route_spanish_provider": _route_provider,
+        "model_route_spanish_model": _route_model,
         "model_cost_input_per_1k_usd": 0.0,
         "model_cost_output_per_1k_usd": 0.0,
         # 阶段 4：亚马逊沟通合规预检
