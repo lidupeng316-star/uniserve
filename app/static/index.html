@@ -70,6 +70,22 @@
   .btn-lg { height:44px; padding:0 var(--space-5); font:500 var(--type-body); }
 
   /* ===== 登录（仅 token 化，改版在步骤 6） ===== */
+  #loginWrap{display:grid;grid-template-columns:1.15fr 420px;gap:26px;
+    max-width:1080px;margin:44px auto;padding:0 20px;align-items:start}
+  #loginHero{background:linear-gradient(135deg,#081A33,#0A2540 55%,#123E6E);
+    color:#fff;border-radius:18px;padding:36px 38px}
+  #loginHero .kicker{font-size:12px;letter-spacing:.14em;color:#8EC5FF;font-weight:600}
+  #loginHero h2{font-size:30px;line-height:1.25;margin:10px 0}
+  #loginHero p{color:#C7D7EE;margin:8px 0}
+  #loginHero ul{margin:16px 0;padding-left:20px;color:#DCE9FB}
+  #loginHero li{margin:7px 0}
+  #loginHero .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+  #loginHero .num{background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.16);
+    border-radius:12px;padding:13px 15px}
+  #loginHero .num b{font-size:24px;display:block}
+  #loginHero .num span{font-size:12px;color:#A9C2E2}
+  #loginHero a{color:#8EC5FF}
+  @media (max-width:900px){#loginWrap{grid-template-columns:1fr}}
   #loginView {
     max-width:400px; margin:10vh auto 0; background:var(--color-surface);
     border:1px solid var(--color-border); border-radius:var(--radius-dialog);
@@ -619,6 +635,25 @@
 </head>
 <body>
 
+<div id="loginWrap">
+<section id="loginHero">
+  <div class="kicker">UNISERVE · 跨境电商 AI 客服</div>
+  <h2>商家工作台演示</h2>
+  <p>AI 先答、答不准转人工；每条答复带引用，每次工具调用留痕。
+     这是只读演示租户：会话队列、知识库、订单、分析、设置全可看。</p>
+  <ul>
+    <li><b>收件箱</b>：待人工 / 待处理 / AI 处理中队列，草稿采纳与改写</li>
+    <li><b>知识库</b>：8 样商品 + 13 份三语文档，改完跑评测门禁</li>
+    <li><b>模型路由</b>：按意图/置信度/语种分流，成本与审计可见</li>
+    <li><b>合规预检</b>：亚马逊沟通规则拦截索评、站外引流</li>
+  </ul>
+  <div class="nums">
+    <div class="num"><b>286/286</b><span>评测集全过</span></div>
+    <div class="num"><b>90.6%</b><span>500 道刁钻题</span></div>
+    <div class="num"><b>100%</b><span>注入拦截</span></div>
+  </div>
+  <p style="margin-top:18px">先看买家视角？<a href="/demo">去 /demo 亲自问 AI 客服 →</a></p>
+</section>
 <section id="loginView">
   <div class="brand">UniServe</div>
   <h1>商家登录</h1>
@@ -633,6 +668,7 @@
   <div class="demo-hint">管理员演示为只读租户：可看会话、知识库、订单与分析，不能回复或改设置。
     买家视角客服演示见 <a href="/demo">/demo</a>。</div>
 </section>
+</div>
 
 <main id="appView">
   <div class="shell">
@@ -935,12 +971,12 @@ function logout() {
   localStorage.removeItem("uniserve_token");
   document.body.classList.remove("detail-open");
   document.getElementById("appView").style.display = "none";
-  document.getElementById("loginView").style.display = "block";
+  document.getElementById("loginWrap").style.display = "grid";
 }
 
 async function showApp(user) {
   if (!user) user = await api("/api/auth/me");
-  document.getElementById("loginView").style.display = "none";
+  document.getElementById("loginWrap").style.display = "none";
   document.getElementById("appView").style.display = "block";
   document.getElementById("tenantName").textContent =
     (user.tenant_name || "我的店铺") + (user.tenant_is_readonly ? " · 只读演示" : "");
