@@ -254,7 +254,7 @@ def widget_guard(db: Session, presented_key: str | None,
 
 # ---------------------------------------------------------------- 状态
 
-def channel_statuses(db: Session, tenant_id: int) -> list[dict]:
+def channel_statuses(db: Session, tenant_id: int, role: str = "viewer") -> list[dict]:
     from . import channel_config
 
     out = []
@@ -287,7 +287,7 @@ def channel_statuses(db: Session, tenant_id: int) -> list[dict]:
             "note": spec["note"], "source": st["source"],
             "last_test_ok": st["last_test_ok"],
             "last_test_message": st["last_test_message"],
-            "config": channel_config.public_view(db, tenant_id, kind, can_edit=True),
+            "config": channel_config.public_view(db, tenant_id, kind, can_edit=(role == "admin")),
             "simulation_enabled": simulation_enabled(),
         })
     return out

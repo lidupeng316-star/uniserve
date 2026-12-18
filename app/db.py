@@ -61,6 +61,15 @@ _LIGHT_MIGRATIONS: dict[str, dict[str, str]] = {
 
 
 def ensure_schema() -> None:
+    # 退货幂等（审计 P1）：同租户同订单至多一张 pending 申请单
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_return_pending "
+                "ON return_requests(tenant_id, order_id) "
+                "WHERE status='pending'"))
+    except Exception:
+        pass
     insp = inspect(engine)
     tables = set(insp.get_table_names())
     for table, columns in _LIGHT_MIGRATIONS.items():

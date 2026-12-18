@@ -67,6 +67,8 @@ UniServe says so and hands off to a human instead of hallucinating.
 
 ![渠道接入：五渠道状态如实标注](design/screenshots/stage5/channels-desktop-1440.png)
 
+演示站数据为临时数据（/tmp SQLite，机器重建后自动重种，不作持久存储）；生产部署须设 UNISERVE_ENV=production 与强随机 UNISERVE_SECRET_KEY，默认密钥拒绝启动，公开演示默认关闭需显式开启。
+
 网页客服组件已就绪，邮件、Shopify、WhatsApp、亚马逊等渠道未配真实密钥时明确标注为模拟/预留，不冒充已接通。
 
 ## 一键启动 / Quick start
@@ -102,7 +104,7 @@ Docker：`docker compose up --build`（镜像构建未在所有环境验证，�
 
 - **知识库入库**：Markdown/纯文本/CSV 导入，按标题/段落切分（chunk 大小与重叠
   可配置），同标题重复导入生成新版本、旧版保留可回滚；文档与片段均按租户隔离。
-- **混合检索**：BM25 关键词 + TF-IDF 向量余弦，融合打分 + 标题命中/同语言加权，
+- **混合检索**：BM25 关键词 + TF-IDF 词面向量余弦（非语义 embedding），融合打分 + 标题命中/同语言加权，
   返回片段、分数与来源引用。本地零依赖实现，无需任何 API 密钥；
   向量层接口预留 pgvector / 外部 embedding 替换。
 - **问答 API**：自动识别中/英/西语，回复语言跟随提问；输出草稿、引用列表、
@@ -325,7 +327,7 @@ docs/channels.md     五渠道接入说明（开通步骤/资质/环境变量/�
 docs/merchant-guide.md 商家快速上手（四步接入清单/渠道选择/测试消息/影子模式）
   static/            原生 JS 前端（index.html 工作台 / widget.html 客服组件）
 eval/                286 条评测集（核心 82 + 扩充 204）+ 回归门禁与基线
-tests/               pytest 测试（91 条）
+tests/               pytest 测试（103 条）
 ```
 
 技术选型：FastAPI + SQLAlchemy + SQLite + 原生 JS。阶段 1 检索用本地

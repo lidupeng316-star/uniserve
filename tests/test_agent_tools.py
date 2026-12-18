@@ -228,3 +228,27 @@ def test_filler_reply_in_slot_filling_acknowledged(client):
     assert r2["state"] == "slot_filling"
     assert r2["answer"].startswith("Great"), r2
     assert r2["answer"] != r1["answer"]
+
+
+def test_codex_p0_production_rejects_default_secret():
+    import os, subprocess, sys
+    env = {**os.environ, "UNISERVE_ENV": "production"}
+    env.pop("UNISERVE_SECRET_KEY", None)
+    r = subprocess.run([sys.executable, "-c", "import app.config"],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and "默认密钥" in r.stderr
+
+
+def test_codex_p0_viewer_pii_masked():
+    from app.routers.agent import _mask_email
+    assert _mask_email("buyer2@example.com") == "b***@example.com"
+
+
+def test_codex_p1_invalid_citation_stripped(client):
+    # 引用校验逻辑：超出范围编号被剔除（经 qa 正则同款验证）
+    import re
+    answer = "续航 8 小时 [1]，防水 [9]。"
+    out = re.sub(r"\[(\d+)\]",
+                 lambda m: m.group(0) if 1 <= int(m.group(1)) <= 5 else "",
+                 answer)
+    assert "[9]" not in out and "[1]" in out

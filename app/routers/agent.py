@@ -77,12 +77,22 @@ def audit_logs(limit: int = Query(default=50, le=200),
     ]
 
 
-def _return_out(db: Session, req: ReturnRequest) -> dict:
+def _mask_email(email: str) -> str:
+    if "@" not in (email or ""):
+        return "***" if email else ""
+    name, domain = email.split("@", 1)
+    return (name[:1] + "***@" + domain) if name else "***@" + domain
+
+
+def _return_out(db: Session, req: ReturnRequest, role: str = "admin") -> dict:
     order = db.get(Order, req.order_id)
+    # PII 最小化（审计 P0）：viewer 只见脱敏邮箱与原因摘要
+    email = req.customer_email if role in ("admin", "agent") else _mask_email(req.customer_email)
+    reason = req.reason if role in ("admin", "agent") else (req.reason[:20] + "…" if len(req.reason) > 20 else req.reason)
     return {
         "id": req.id, "order_no": order.order_no if order else "",
         "conversation_id": req.conversation_id,
-        "customer_email": req.customer_email, "reason": req.reason,
+        "customer_email": email, "reason": reason,
         "status": req.status, "requested_by": req.requested_by,
         "reviewed_by": req.reviewed_by, "review_note": req.review_note,
         "created_at": req.created_at, "updated_at": req.updated_at,
@@ -98,7 +108,7 @@ def list_return_requests(status: str | None = Query(default=None),
             .order_by(ReturnRequest.id.desc()))
     if status:
         stmt = stmt.where(ReturnRequest.status == status)
-    return [_return_out(db, r) for r in db.scalars(stmt).all()]
+    return [_return_out(db, r, user.role) for r in db.scalars(stmt).all()]
 
 
 def _review(req_id: int, user: User, db: Session, status: str, note: str) -> dict:
@@ -119,7 +129,7 @@ def _review(req_id: int, user: User, db: Session, status: str, note: str) -> dic
     req.review_note = note
     db.commit()
     db.refresh(req)
-    return _return_out(db, req)
+    return _return_out(db, req, user.role)
 
 
 @router.post("/return-requests/{req_id}/approve")

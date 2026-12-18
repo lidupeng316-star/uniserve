@@ -34,7 +34,7 @@ def _require_admin(user: User) -> None:
 @router.get("")
 def channel_statuses(user: User = Depends(current_user),
                      db: Session = Depends(get_db)):
-    return {"channels": svc.channel_statuses(db, user.tenant_id),
+    return {"channels": svc.channel_statuses(db, user.tenant_id, user.role),
             "public_demo_enabled": svc.public_demo_effective(db),
             "simulation_enabled": svc.simulation_enabled()}
 

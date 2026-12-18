@@ -1,3 +1,4 @@
+# 演示站：数据为临时数据（/tmp SQLite 重建后重种），公开演示显式开启
 app = "uniserve-demo"
 primary_region = "nrt"
 

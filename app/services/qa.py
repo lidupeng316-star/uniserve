@@ -349,6 +349,11 @@ def answer_question(
 
     answer, provider, actual_usage = llm.generate_answer(
         question, hits, language, route=route, cfg=ai_cfg)
+    # 引用校验（审计 P1）：剔除指向不存在片段的引用编号
+    _max_cite = min(len(hits), 5)
+    answer = re.sub(r"\[(\d+)\]",
+                    lambda m: m.group(0) if 1 <= int(m.group(1)) <= _max_cite else "",
+                    answer)
     # 生成层拒答承接：置信门放行但大模型判定资料无直接依据时，
     # 把拒答话术规范化并标记转人工，避免「嘴上拒答、标志不转」
     if provider == "openai_compatible" and re.search(

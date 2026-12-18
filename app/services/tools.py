@@ -169,8 +169,22 @@ def _create_return_request(
         requested_by="buyer",
     )
     ctx.db.add(req)
-    ctx.db.commit()
-    ctx.db.refresh(req)
+    try:
+        ctx.db.flush()
+    except Exception:
+        # 并发竞态命中唯一索引：回滚后返回已存在的 pending 单（幂等）
+        ctx.db.rollback()
+        existing = ctx.db.scalar(
+            select(ReturnRequest).where(
+                ReturnRequest.tenant_id == ctx.tenant_id,
+                ReturnRequest.order_id == order.id,
+                ReturnRequest.status == "pending"))
+        if existing:
+            return {"ok": True, "return_request_id": existing.id,
+                    "status": "pending", "duplicate": True,
+                    "order_no": order.order_no,
+                    "summary": f"已有待确认申请单 #{existing.id}，未重复创建"}
+        raise
     return {"ok": True, "return_request_id": req.id, "status": "pending",
             "duplicate": False, "order_no": order.order_no,
             "summary": f"退货申请单 #{req.id} 已创建，待人工确认"}

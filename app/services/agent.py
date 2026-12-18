@@ -334,7 +334,7 @@ def _handle_message_locked(
     if (sess.state == AgentState.HANDOFF.value and not reset
             and classify_intent(message)[0] in ("product_info", "general_qa")
             and (_CORRECTION.search(message)
-                 or len(message.strip()) >= 6)):
+                 or classify_intent(message)[1] >= 0.8)):
         # 转人工后买家提出新的产品/通用问题：恢复自动答复，不困死在
         # handoff（人工工单仍在队列，AI 答新问题不取消人工跟进）。
         # 注入本身每轮独立拦截，恢复答产品题不泄露任何东西。
@@ -602,6 +602,8 @@ def handle_message(db, tenant_id, session_key, message, **kwargs) -> dict:
     """同会话串行锁：并发同 session 不再撞 SQLite 写锁 500（审计 S2）。"""
     key = f"{tenant_id}:{session_key}"
     with _session_locks_guard:
+        if len(_session_locks) > 10000:
+            _session_locks.clear()
         lock = _session_locks.setdefault(key, threading.Lock())
     with lock:
         return _handle_message_locked(db, tenant_id, session_key, message, **kwargs)

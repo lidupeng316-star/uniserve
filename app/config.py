@@ -9,6 +9,11 @@ DATABASE_URL = os.environ.get(
     "UNISERVE_DATABASE_URL", f"sqlite:///{BASE_DIR / 'uniserve.db'}"
 )
 SECRET_KEY = os.environ.get("UNISERVE_SECRET_KEY", "dev-only-change-me")
+# 生产拒绝默认密钥启动（Codex 审计 P0）：UNISERVE_ENV=production 时强制
+if os.environ.get("UNISERVE_ENV") == "production" and SECRET_KEY in (
+        "dev-only-change-me", "change-me-in-production", ""):
+    raise RuntimeError(
+        "生产环境必须设置强随机 UNISERVE_SECRET_KEY，拒绝以默认密钥启动")
 TOKEN_TTL_SECONDS = int(os.environ.get("UNISERVE_TOKEN_TTL", "86400"))
 
 # ---- 阶段 1 知识库 / RAG ----
@@ -51,7 +56,7 @@ ANALYTICS_WINDOW_DAYS = int(os.environ.get("UNISERVE_ANALYTICS_WINDOW_DAYS", "30
 # ---- 阶段 5 渠道接入 / 演示站 / 开通向导 ----
 # 密钥只走环境变量；未配置时渠道状态如实标注「模拟/未配置」，绝不假装接通。
 # 公开演示：开时 widget 可用演示 Key（仅演示租户）；关时必须每店铺 API Key。
-PUBLIC_DEMO_ENABLED = os.environ.get("UNISERVE_PUBLIC_DEMO_ENABLED", "1") == "1"
+PUBLIC_DEMO_ENABLED = os.environ.get("UNISERVE_PUBLIC_DEMO_ENABLED", "0") == "1"
 DEMO_WIDGET_KEY = os.environ.get("UNISERVE_DEMO_WIDGET_KEY", "demo-widget-key")
 # 渠道模拟入站/同步开关（生产接真实渠道后可关，关后模拟端点 403）
 CHANNEL_SIMULATION_ENABLED = (

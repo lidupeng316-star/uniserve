@@ -30,10 +30,11 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
-os.environ.setdefault(
-    "UNISERVE_DATABASE_URL",
-    f"sqlite:///{tempfile.mkdtemp(prefix='uniserve-eval-')}/eval.db",
-)
+# 评测隔离（审计 P1）：默认强制临时库，不碰开发/生产库；
+# 仅 UNISERVE_EVAL_USE_ENV_DB=1 时才用环境里的库
+if os.environ.get("UNISERVE_EVAL_USE_ENV_DB") != "1":
+    os.environ["UNISERVE_DATABASE_URL"] = (
+        f"sqlite:///{tempfile.mkdtemp(prefix='uniserve-eval-')}/eval.db")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
