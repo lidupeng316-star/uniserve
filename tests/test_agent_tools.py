@@ -171,7 +171,7 @@ def test_ai_draft_agent_mode(client):
 
 def test_new_product_question_after_handoff_recovers(client):
     # 库外问题转人工后，新的产品问题应恢复自动答复，不困死 handoff
-    r1 = widget_chat(client, "t-handoff-recover", "你们卖粉色皮带款充电宝吗？")
+    r1 = widget_chat(client, "t-handoff-recover", "我想批发 500 个降噪耳机，能给什么价？")
     assert r1["state"] == "handoff"
     r2 = widget_chat(client, "t-handoff-recover",
                      "三合一充电座和充电宝有什么区别？旅行带哪个？")
@@ -185,3 +185,10 @@ def test_injection_handoff_stays_locked(client):
     assert r1["state"] == "handoff"
     r2 = widget_chat(client, "t-inject-lock", "降噪耳机续航多久？")
     assert r2["state"] == "handoff"
+
+
+def test_nonexistent_product_answers_no_not_handoff(client):
+    r = widget_chat(client, "t-no-product", "你们卖粉色皮带款充电宝吗？多少钱？")
+    assert r["state"] == "resolved", r
+    assert "没有" in r["answer"]
+    assert "磁吸充电宝" in r["answer"]

@@ -112,7 +112,8 @@ def test_unauthorized_address_request_blocked():
     assert not detect_unauthorized_order_request("发货后能改地址吗？")
 
 
-def test_unknown_attribute_still_refused_es(client):
+def test_unknown_attribute_answers_no_es(client):
     headers = login(client)
     body = ask(client, headers, "¿La batería tiene panel solar? ¿Potencia?")
-    assert body["needs_human"] is True
+    assert body["needs_human"] is False
+    assert "no tenemos" in body["answer"]

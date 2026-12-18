@@ -75,10 +75,12 @@ def test_typo_cable_question_answered(client):
     assert "2" in body["answer"]
 
 
-def test_unknown_attribute_still_refused(client):
+def test_unknown_attribute_answers_no_not_handoff(client):
+    # 2026-12-18 用户定：没有就是没有，明说并推荐在售款，不转人工
     headers = login(client)
     body = ask(client, headers, "磁吸充电宝有粉色款吗？太阳能板功率多少？")
-    assert body["needs_human"] is True
+    assert body["needs_human"] is False
+    assert "没有" in body["answer"]
 
 
 def test_multiturn_correction_answers_latest_intent(client):
