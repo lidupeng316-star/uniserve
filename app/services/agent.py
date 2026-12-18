@@ -118,11 +118,6 @@ _T = {
         "zh": "感谢您的耐心。已转交人工客服，会尽快跟进回复您。",
         "es": "Gracias por tu paciencia. Pasé tu caso a un compañero que te responderá en breve.",
     },
-    "sales_followup": {
-        "en": "I've also passed this to our sales team, who will follow up with a formal quotation.",
-        "zh": "同时已转交销售同事跟进，会为您提供正式报价。",
-        "es": "También pasé tu caso a nuestro equipo de ventas, que te enviará una cotización formal.",
-    },
     "greeting": {
         "en": "Hi! I can help with product questions, order status, delivery tracking and return requests. What can I do for you?",
         "zh": "您好！我可以帮您解答产品问题、查询订单与物流、提交退货申请。有什么可以帮您？",
@@ -275,7 +270,6 @@ def handle_message(
 
     def finish(answer: str, *, intent: str, confidence: float,
                needs_human: bool, reason: str | None = None,
-               answer_and_handoff: bool = False,
                citations: list | None = None, tool_calls: list | None = None,
                provider: str = "local_rules",
                usage: dict | None = None,
@@ -320,7 +314,6 @@ def handle_message(
             "tool_calls": tool_calls or [],
             "citations": citations or [],
             "confidence": confidence, "needs_human": needs_human,
-            "answer_and_handoff": bool(answer_and_handoff and needs_human),
             "reason": reason, "provider": provider,
             "model": usage.get("model", ""),
             "usage": usage,
@@ -339,9 +332,13 @@ def handle_message(
         r"meant|perdón,? pregunto", re.I)
     if (sess.state == AgentState.HANDOFF.value and not reset
             and sess.intent not in ("prompt_injection", "compliance_risk")
-            and _CORRECTION.search(message)
-            and classify_intent(message)[0] in ("product_info", "general_qa")):
-        transition(AgentState.INTENT, "buyer_correction_new_question")
+            and classify_intent(message)[0] in ("product_info", "general_qa")
+            and (_CORRECTION.search(message)
+                 or len(message.strip()) >= 6)):
+        # 转人工后买家提出新的产品/通用问题：恢复自动答复，不困死在
+        # handoff（人工工单仍在队列，AI 答新问题不取消人工跟进）。
+        # 安全类 handoff（注入/合规）不退出，见上方 intent 条件。
+        transition(AgentState.INTENT, "buyer_new_question_after_handoff")
         sess.fail_count = 0
         slots.pop("reason", None)
 
@@ -429,21 +426,13 @@ def handle_message(
     intent = new_intent
     sess.intent = intent
 
-    # 高风险意图：无自动工具，转人工。批发走「答+转」双标（2026-12-17
-    # 用户拍板）：先实质作答（引用批发政策）再转销售跟进报价，买家
-    # 不用干等；其余高风险（退款/投诉/改地址）仍只给转人工话术，
-    # 不附政策草稿，避免被截取成承诺。草稿无依据（拒答）时批发也
-    # 只转人工，不硬编。
+    # 高风险意图：无自动工具，直接转人工（附政策说明草稿供参考）
     if intent in HIGH_RISK_INTENTS:
         transition(AgentState.HANDOFF, f"high_risk:{intent}")
         draft = qa.answer_question(db, tenant_id, message, intent_hint=intent)
-        dual = (intent == "wholesale"
-                and bool(draft.get("answer_and_handoff"))
-                and bool(draft.get("citations")))
-        answer = (draft["answer"] + " " + _t("sales_followup", lang)
-                  if dual else _t("handoff", lang))
+        answer = _t("handoff", lang)
         return finish(answer, intent=intent, confidence=draft["confidence"],
-                      needs_human=True, answer_and_handoff=dual,
+                      needs_human=True,
                       reason=draft.get("reason") or "高风险问题，需人工处理",
                       citations=draft["citations"], provider=draft["provider"],
                       usage=draft.get("usage"),
