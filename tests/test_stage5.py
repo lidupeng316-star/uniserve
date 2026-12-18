@@ -117,10 +117,13 @@ def test_widget_rate_limit_429(client):
     try:
         channels_svc.reset_rate_limits()
         q = {"session_key": "s5-rate", "message": "hello"}
-        codes = [client.post("/api/widget/chat", json=q,
+        # 限流按 IP 计（审计 M8）：访客上限 = 设置值 x4，换 session 绕不过
+        codes = [client.post("/api/widget/chat",
+                             json={"session_key": f"s5-rate-{i}",
+                                   "message": "hello"},
                              headers={"X-API-Key": key}).status_code
-                 for _ in range(3)]
-        assert codes[:2] == [200, 200] and codes[2] == 429
+                 for i in range(9)]
+        assert codes[:8] == [200] * 8 and codes[8] == 429
     finally:
         put_settings(client, headers, {"widget_rate_limit_per_minute": 30})
         channels_svc.reset_rate_limits()

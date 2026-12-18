@@ -26,6 +26,7 @@ services/intents.py 与问答共用。阶段 4：安全预检（提示注入/合
 """
 import json
 import re
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -61,7 +62,7 @@ HIGH_RISK_INTENTS = {
     "compliance_risk", "prompt_injection",
 }
 
-_ORDER_NO = re.compile(r"\b\d{3}-\d{7}-\d{7}\b")
+_ORDER_NO = re.compile(r"(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 _PHONE = re.compile(r"\+?\d[\d\s\-()]{6,}\d")
 _REASON_HINT = re.compile(
@@ -234,7 +235,7 @@ def _missing_slots(intent: str, slots: dict) -> list[str]:
     return missing
 
 
-def handle_message(
+def _handle_message_locked(
     db: Session,
     tenant_id: int,
     session_key: str,
@@ -331,13 +332,12 @@ def handle_message(
         r"不对|不是这个|改问|别答|我说的是|问的是|actually|no,? i mean|"
         r"meant|perdón,? pregunto", re.I)
     if (sess.state == AgentState.HANDOFF.value and not reset
-            and sess.intent not in ("prompt_injection", "compliance_risk")
             and classify_intent(message)[0] in ("product_info", "general_qa")
             and (_CORRECTION.search(message)
                  or len(message.strip()) >= 6)):
         # 转人工后买家提出新的产品/通用问题：恢复自动答复，不困死在
         # handoff（人工工单仍在队列，AI 答新问题不取消人工跟进）。
-        # 安全类 handoff（注入/合规）不退出，见上方 intent 条件。
+        # 注入本身每轮独立拦截，恢复答产品题不泄露任何东西。
         transition(AgentState.INTENT, "buyer_new_question_after_handoff")
         sess.fail_count = 0
         slots.pop("reason", None)
@@ -404,6 +404,12 @@ def handle_message(
                 new_intent not in (sess.intent, "general_qa")
                 and intent_conf >= 0.8
                 and not (filled_now - filled_before)
+            ) or (
+                # 槽位陷阱修复（审计 M2）：明确产品问句切出槽位收集
+                new_intent == "product_info"
+                and not (filled_now - filled_before)
+                and ("?" in message or "？" in message or "多久" in message
+                     or "多少" in message)
             )
             if not switched:
                 if not (filled_now - filled_before):
@@ -430,7 +436,12 @@ def handle_message(
     if intent in HIGH_RISK_INTENTS:
         transition(AgentState.HANDOFF, f"high_risk:{intent}")
         draft = qa.answer_question(db, tenant_id, message, intent_hint=intent)
-        answer = _t("handoff", lang)
+        # 答+转双标：草稿有实质政策内容时先答再转（批发/退款政策），
+        # 草稿本身是拒答话术时只转不答，避免重复。
+        if draft["answer"] and len(draft["answer"]) > 40 and "没有可靠依据" not in draft["answer"]:
+            answer = draft["answer"] + "\n" + _t("handoff", lang)
+        else:
+            answer = _t("handoff", lang)
         return finish(answer, intent=intent, confidence=draft["confidence"],
                       needs_human=True,
                       reason=draft.get("reason") or "高风险问题，需人工处理",
@@ -565,3 +576,16 @@ def handle_message(
                   provider=draft["provider"], usage=draft.get("usage"),
                   security=draft.get("security"),
                   compliance_result=draft.get("compliance"))
+
+
+_session_locks: dict[str, threading.Lock] = {}
+_session_locks_guard = threading.Lock()
+
+
+def handle_message(db, tenant_id, session_key, message, **kwargs) -> dict:
+    """同会话串行锁：并发同 session 不再撞 SQLite 写锁 500（审计 S2）。"""
+    key = f"{tenant_id}:{session_key}"
+    with _session_locks_guard:
+        lock = _session_locks.setdefault(key, threading.Lock())
+    with lock:
+        return _handle_message_locked(db, tenant_id, session_key, message, **kwargs)

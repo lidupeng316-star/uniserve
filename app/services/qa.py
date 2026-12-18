@@ -20,7 +20,7 @@ import time
 from sqlalchemy.orm import Session
 
 from .. import config
-from ..models import Product
+from ..models import KnowledgeDoc, Product
 from . import ai_config, compliance, knowledge, llm, routing, safety
 from .intents import classify_intent
 from .settings import get_settings
@@ -247,7 +247,63 @@ def answer_question(
     # 有「无直接依据必须拒答」硬约束 + 拒答标记回转人工兜底，
     # 库外编造不靠这一道门硬拦。离线复算：误杀 54->6，库外正确
     # 拦截 48->40（漏放转由生成层拒答承接）。
-    if (not hits or confidence < config.QA_CONFIDENCE_THRESHOLD
+    # 价格直答（审计 M5）：价格在产品表里，不经生成层猜
+    if intent == "product_info" and re.search(
+            r"多少钱|售价|价格|price|cost|cu[aá]nto cuesta|precio", question, re.I):
+        products = (db.query(Product)
+                    .filter(Product.tenant_id == tenant_id)
+                    .order_by(Product.id).all())
+        matched = [pr for pr in products
+                   if any(k and k in question for k in
+                          (pr.name, pr.name_en, pr.sku))
+                   or any(w in question for w in
+                          ("耳机", "充电宝", "充电器", "数据线", "手表",
+                           "充电座", "扩展坞", "音箱", "earbuds", "power bank",
+                           "charger", "cable", "watch", "hub", "speaker")
+                          if w in (pr.name + pr.name_en).lower()
+                          or w in pr.name)]
+        if matched:
+            lines = "；".join(
+                f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
+                f"USD {pr.price_usd:.2f}" for pr in matched[:3])
+            ans = {"zh": f"您好，价格是：{lines}。需要我介绍参数或保修吗？",
+                   "en": f"Hi, pricing: {lines}. Want specs or warranty details?",
+                   "es": f"Hola, el precio es: {lines}. ¿Quieres especificaciones?"}
+            return finish(ans.get(language, ans["en"]),
+                          confidence=0.95, needs_human=False, reason=None,
+                          citations=citations, provider=routing.LOCAL_PROVIDER,
+                          route=route, context_text=context_text)
+    if intent == "wholesale":
+        # 批发双标（审计 M1）：直接引批发政策文档实质答复，agent 层再转人工报价
+        doc = (db.query(KnowledgeDoc)
+               .filter(KnowledgeDoc.tenant_id == tenant_id,
+                       KnowledgeDoc.title.contains("批发"))
+               .first())
+        if doc:
+            body = (doc.content or "").strip()
+            # 按提问语言取文档对应语段的政策句（起订/报价/交期全带）
+            sections = [sec for sec in body.split("\n# ") if sec.strip()]
+            def _lang_of(sec):
+                if any("\u4e00" <= ch <= "\u9fff" for ch in sec[:60]):
+                    return "zh"
+                if any(w in sec[:80].lower() for w in
+                       ("mayorista", "pedidos", "cotización")):
+                    return "es"
+                return "en"
+            sec = next((x for x in sections if _lang_of(x) == language),
+                       sections[0] if sections else body)
+            lines = [ln.strip() for ln in sec.splitlines()
+                     if ln.strip() and not ln.startswith("#")]
+            summary = " ".join(lines)[:420]
+            ans = {"zh": f"您好，批发政策是：{summary}",
+                   "en": f"Hi, our wholesale policy: {summary}",
+                   "es": f"Hola, nuestra política mayorista: {summary}"}
+            return finish(ans.get(language, ans["en"]),
+                          confidence=0.9, needs_human=True,
+                          reason="批发询盘，需人工报价",
+                          citations=citations, provider=routing.LOCAL_PROVIDER,
+                          route=route, context_text=context_text)
+    elif (not hits or confidence < config.QA_CONFIDENCE_THRESHOLD
             or distinctive_coverage < 0.15 or weak_distinctive):
         # 目录型否定答复（2026-12-18 用户定）：问不存在的款式/属性，
         # 有就是有、没有就是没有——明说没有并推荐在售款，不转人工。

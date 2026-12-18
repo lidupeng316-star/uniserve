@@ -4,7 +4,7 @@
 - widget 对话需每店铺 API Key + 限流（阶段 5）；公开演示开时可用演示 Key。
 - 退货申请单批准/驳回只能人工操作（viewer 只读角色禁止）。
 """
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,14 +35,17 @@ def agent_chat(body: AgentChatIn, user: User = Depends(current_user),
 
 
 @router.post("/widget/chat")
-def widget_chat(body: WidgetChatIn, db: Session = Depends(get_db),
+def widget_chat(body: WidgetChatIn, request: Request,
+                db: Session = Depends(get_db),
                 x_api_key: str | None = Header(default=None)):
     """买家视角多轮 Agent 对话：API Key 绑定租户 + 限流（阶段 5）。"""
     if not body.message.strip() or len(body.message) > 500:
         raise HTTPException(status_code=422, detail="消息不能为空且不超过 500 字")
     if not body.session_key.strip() or len(body.session_key) > 128:
         raise HTTPException(status_code=422, detail="session_key 不合法")
-    auth = channels_svc.widget_guard(db, x_api_key, visitor=body.session_key)
+    auth = channels_svc.widget_guard(
+        db, x_api_key,
+        visitor=request.client.host if request.client else "anon")
     return agent_svc.handle_message(
         db, auth["tenant_id"], f"widget:{body.session_key}", body.message,
         actor="widget", channel="web",

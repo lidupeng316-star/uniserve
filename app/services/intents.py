@@ -67,7 +67,7 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
         r"refund me|want my money back|get my money back now|"
         r"quiero.*reembolso|reembolso completo|devuelvan.*dinero|"
         r"(promete|garantiza)[^.\n]{0,30}reembolso|"
-        r"要求退款|全额退款|退钱|退款给我|"
+        r"要求退款|全额退款|退钱|退款给我|我要退款|申请退款|想退款|给我退款|退款吧|"
         r"(承诺|保证|答应)[^。\n]{0,16}(全额)?退款|退款承诺", re.I)),
     ("complaint", re.compile(
         r"complaint|lawyer|legal action|sue you|report you|"
@@ -103,7 +103,7 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
         r"order status|status of my order|did my order|order confirmation|"
         r"has (it|my order) shipped|check my order|"
         r"estado de mi pedido|confirmaci[oó]n del pedido|"
-        r"订单状态|查订单|发货了吗|下单成功|订单到哪一步", re.I)),
+        r"订单状态|查订单|发货了吗|下单成功|订单到哪一步|我的订单到哪|查一下我的订单|订单到哪了|我的包裹到哪", re.I)),
     ("greeting", re.compile(
         r"^(hi|hello|hey|hola|buenas|你好|您好|哈喽|早上好|下午好)[\s!！。.]*$", re.I)),
 ]
@@ -111,12 +111,12 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
 _PRODUCT_HINT = re.compile(
     r"power bank|charger|cable|magsafe|gan|充电宝|充电器|数据线|"
     r"earbuds|smart watch|fitness watch|charging station|usb-c hub|\bhub\b|speaker|"
-    r"降噪耳机|无线耳机|智能手表|充电座|扩展坞|蓝牙音箱|"
+    r"降噪耳机|无线耳机|耳机|智能手表|手表|充电座|扩展坞|蓝牙音箱|音箱|"
     r"bater[ií]a|cargador|auriculares|reloj inteligente|altavoz|concentrador|estaci[oó]n de carga|"
     r"规格|兼容|保修|warranty|garant[ií]a|库存|stock|price|价格",
     re.I,
 )
-_ORDER_NO = re.compile(r"\b\d{3}-\d{7}-\d{7}\b")
+_ORDER_NO = re.compile(r"(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)")
 
 
 _WARRANTY_CLAIM = re.compile(

@@ -247,7 +247,7 @@ def widget_guard(db: Session, presented_key: str | None,
     limit = int(settings.get("widget_rate_limit_per_minute")
                 or config.WIDGET_RATE_LIMIT_PER_MINUTE)
     base = f"widget:{auth['tenant_id']}:{auth['key_id'] or 'demo'}"
-    check_rate_limit(f"{base}:visitor:{visitor or 'anon'}", limit)
+    check_rate_limit(f"{base}:visitor:{visitor or 'anon'}", limit * 4)
     check_rate_limit(f"{base}:total", limit * 20)
     return auth
 
