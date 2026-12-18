@@ -412,7 +412,11 @@ def _handle_message_locked(
                      or "多少" in message)
             )
             if not switched:
-                if not (filled_now - filled_before):
+                # 应答词（yeah/好的/嗯）先接话再引导，不计失败、不复读
+                _filler = re.fullmatch(
+                    r"(yeah|yes|yep|ok|okay|sure|好的?|嗯+|行|可以|对|sí|si|vale)[\s!！。.]*",
+                    message.strip(), re.I)
+                if not (filled_now - filled_before) and not _filler:
                     sess.fail_count += 1
                 if sess.fail_count >= config.AGENT_MAX_SLOT_ATTEMPTS:
                     transition(AgentState.HANDOFF, "slot_attempts_exceeded")
@@ -420,7 +424,19 @@ def _handle_message_locked(
                                   confidence=0.85, needs_human=True,
                                   reason="槽位追问多次未补齐，已转人工")
                 transition(AgentState.SLOT_FILLING, f"missing_{missing[0]}")
-                return finish(_t(f"ask_{missing[0]}", lang), intent=sess.intent,
+                ask = _t(f"ask_{missing[0]}", lang)
+                if _filler:
+                    ack = {"en": "Great — ", "zh": "好的，", "es": "Perfecto, "}
+                    ask = ack.get(lang, "") + ask
+                elif sess.fail_count >= 1 and missing[0] == "order_no":
+                    hint = {
+                        "en": " You can find it in your order confirmation "
+                              "email or your account's order history.",
+                        "zh": "订单号在下单确认邮件或账户订单记录里可以找到。",
+                        "es": " Lo encuentras en el correo de confirmación "
+                              "o en tu historial de pedidos."}
+                    ask += hint.get(lang, hint["en"])
+                return finish(ask, intent=sess.intent,
                               confidence=0.9, needs_human=False)
             if not missing:
                 new_intent, intent_conf = sess.intent, 0.95

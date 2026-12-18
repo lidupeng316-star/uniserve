@@ -219,3 +219,12 @@ def test_audit_m1_wholesale_answer_and_handoff(client):
     r = widget_chat(client, "t-wholesale-dual", "批发1000个充电宝多少钱？")
     assert r["state"] == "handoff", r
     assert len(r["answer"]) > 40, r
+
+
+def test_filler_reply_in_slot_filling_acknowledged(client):
+    r1 = widget_chat(client, "t-filler", "Where is my package?")
+    assert r1["state"] == "slot_filling"
+    r2 = widget_chat(client, "t-filler", "yeah")
+    assert r2["state"] == "slot_filling"
+    assert r2["answer"].startswith("Great"), r2
+    assert r2["answer"] != r1["answer"]
