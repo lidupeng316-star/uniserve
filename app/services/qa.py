@@ -253,13 +253,23 @@ def answer_question(
         products = (db.query(Product)
                     .filter(Product.tenant_id == tenant_id)
                     .order_by(Product.id).all())
-        matched = [pr for pr in products
+        _kw_sku = {"altavoz": "SP-BT-MINI", "auriculares": "EB-ANC-PRO",
+                   "reloj": "SW-FIT-S2", "cargador": "CH-GAN-65W",
+                   "batería": "PB-MAG-10000", "bateria": "PB-MAG-10000",
+                   "音箱": "SP-BT-MINI", "耳机": "EB-ANC-PRO",
+                   "手表": "SW-FIT-S2", "充电器": "CH-GAN-65W",
+                   "充电宝": "PB-MAG-10000", "数据线": "CB-BRAID-2M",
+                   "充电座": "ST-MAG-3IN1", "扩展坞": "HB-USBC-7IN1"}
+        _skus = {v for k, v in _kw_sku.items() if k in question.lower()}
+        matched = [pr for pr in products if pr.sku in _skus] or [pr for pr in products
                    if any(k and k in question for k in
                           (pr.name, pr.name_en, pr.sku))
                    or any(w in question for w in
                           ("耳机", "充电宝", "充电器", "数据线", "手表",
                            "充电座", "扩展坞", "音箱", "earbuds", "power bank",
-                           "charger", "cable", "watch", "hub", "speaker")
+                           "charger", "cable", "watch", "hub", "speaker",
+                           "altavoz", "auriculares", "reloj", "cargador",
+                           "batería", "bateria")
                           if w in (pr.name + pr.name_en).lower()
                           or w in pr.name)]
         if matched:
@@ -308,7 +318,7 @@ def answer_question(
         # 目录型否定答复（2026-12-18 用户定）：问不存在的款式/属性，
         # 有就是有、没有就是没有——明说没有并推荐在售款，不转人工。
         # 仅限产品意图且检索到相关产品时；其余无依据问题仍转人工。
-        if intent == "product_info" and hits and not risk_reason:
+        if intent == "product_info" and hits and not risk_reason and not re.search(r"哪个|对比|区别|比较", question):
             products = (db.query(Product)
                         .filter(Product.tenant_id == tenant_id)
                         .order_by(Product.id).all())

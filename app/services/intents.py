@@ -78,9 +78,9 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
         r"change (the |my )?(delivery |shipping )?address|wrong address|"
         r"deliver to (a |another|different) address|"
         r"cambiar (la )?direcci|direcci[oó]n incorrecta|"
-        r"改.*地址|换地址|改址|地址写错|寄到新地址|换个收货", re.I)),
+        r"改.*地址|换地址|改址|地址写错|寄到新地址|换个收货|地址改|改一下地址", re.I)),
     ("cancel_order", re.compile(
-        r"cancel (my |the )?order|cancelar (mi |el )?pedido|取消订单|不要了.*订单|"
+        r"cancel (my |the )?order|cancelar (mi |el )?pedido|取消.*订单|不要了.*订单|"
         r"取消.*购买|不想要了.*取消", re.I)),
     ("wholesale", re.compile(
         r"wholesale|bulk (price|order|discount|pricing)|distributor|"
@@ -137,6 +137,10 @@ def classify_intent(message: str) -> tuple[str, float]:
             return intent, 0.92
     if _PRODUCT_HINT.search(message or ""):
         return "product_info", 0.8
+    # 「你们卖X吗/有X吗」目录型问题走产品意图（没有就明说没有）
+    if re.search(r"(你们)?(卖|有).{1,12}吗|do you (sell|have)|¿(venden|tienen)",
+                 message or "", re.I):
+        return "product_info", 0.75
     if _ORDER_NO.search(message or ""):
         return "order_status", 0.6
     return "general_qa", 0.5

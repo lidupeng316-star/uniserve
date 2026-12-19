@@ -600,7 +600,20 @@ def _handle_message_locked(
             len(message) <= 14 or any(w in message for w in ("它", "那", "呢", "这个"))):
         query = f"{slots['last_product']} {message}"
     transition(AgentState.ANSWERING, "rag_answer")
-    draft = qa.answer_question(db, tenant_id, query, intent_hint=intent)
+    # 双问题拆分（审计 M6）：两个问句分别答再合并，不整段拒答
+    _parts = [x.strip() for x in re.split(r"[？?；;]", query) if len(x.strip()) >= 4]
+    if len(_parts) >= 2 and intent in ("product_info", "general_qa"):
+        drafts = [qa.answer_question(db, tenant_id, part, intent_hint=intent)
+                  for part in _parts[:2]]
+        if all(not d["needs_human"] for d in drafts):
+            draft = dict(drafts[0])
+            draft["answer"] = "\n".join(
+                f"{i+1}. {d['answer']}" for i, d in enumerate(drafts))
+            draft["citations"] = drafts[0]["citations"] + drafts[1]["citations"]
+        else:
+            draft = qa.answer_question(db, tenant_id, query, intent_hint=intent)
+    else:
+        draft = qa.answer_question(db, tenant_id, query, intent_hint=intent)
     if draft["needs_human"]:
         transition(AgentState.HANDOFF, "low_confidence_or_no_basis")
     else:
