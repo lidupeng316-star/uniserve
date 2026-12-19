@@ -299,7 +299,20 @@ def answer_question(
                     "power bank": "PB-MAG-10000", "cable": "CB-BRAID-2M",
                     "hub": "HB-USBC-7IN1", "altavoz": "SP-BT-MINI",
                     "auriculares": "EB-ANC-PRO", "reloj": "SW-FIT-S2",
-                    "cargador": "CH-GAN-65W"}
+                    "cargador": "CH-GAN-65W",
+                    "键盘": "SKU-01", "背包": "SKU-05", "鼠标": "SKU-02",
+                    "台灯": "SKU-03", "保温杯": "SKU-04", "瑜伽垫": "SKU-06",
+                    "电饭煲": "SKU-07", "空气炸锅": "SKU-08",
+                    "电动牙刷": "SKU-09", "剃须刀": "SKU-10",
+                    "吹风机": "SKU-11", "加湿器": "SKU-12",
+                    "净化器": "SKU-13", "扫地机器人": "SKU-14",
+                    "投影仪": "SKU-15", "显示器支架": "SKU-17",
+                    "移动硬盘": "SKU-18", "路由器": "SKU-19",
+                    "手机壳": "SKU-00", "phone case": "SKU-00",
+                    "keyboard": "SKU-01", "mouse": "SKU-02",
+                    "backpack": "SKU-05", "funda": "SKU-00",
+                    "teclado": "SKU-01", "ratón": "SKU-02",
+                    "mochila": "SKU-05"}
         products = (db.query(Product)
                     .filter(Product.tenant_id == tenant_id)
                     .order_by(Product.id).all())
@@ -329,6 +342,8 @@ def answer_question(
             r"续航|保修|防水|价格|多少钱|容量|功率|重量|颜色|粉色|皮带|款|"
             r"尺寸|材质|兼容|支持|壳|套|膜|warranty|waterproof|battery|price|color|pink|red|blue|"
             r"garantía|precio|color", question, re.I)
+        if ("显示器" in question and "支架" not in question):
+            _matched = []
         if _matched and products and not _attr_words:
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
