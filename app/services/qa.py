@@ -293,6 +293,8 @@ def answer_question(
                     "充电宝": "PB-MAG-10000", "数据线": "CB-BRAID-2M",
                     "充电座": "ST-MAG-3IN1", "扩展坞": "HB-USBC-7IN1",
                     "speaker": "SP-BT-MINI", "earbuds": "EB-ANC-PRO",
+                    "headphones": "EB-ANC-PRO", "powerbank": "PB-MAG-10000",
+                    "cargadores": "CH-GAN-65W", "耳几": "EB-ANC-PRO",
                     "watch": "SW-FIT-S2", "charger": "CH-GAN-65W",
                     "power bank": "PB-MAG-10000", "cable": "CB-BRAID-2M",
                     "hub": "HB-USBC-7IN1", "altavoz": "SP-BT-MINI",
@@ -368,6 +370,13 @@ def answer_question(
         # 目录型否定答复（2026-12-18 用户定）：问不存在的款式/属性，
         # 有就是有、没有就是没有——明说没有并推荐在售款，不转人工。
         # 仅限产品意图且检索到相关产品时；其余无依据问题仍转人工。
+        _known_prod = any(w in question.lower() for w in
+                          ("耳机", "充电宝", "充电器", "数据线", "手表",
+                           "充电座", "扩展坞", "音箱", "earbuds", "headphones",
+                           "power bank", "powerbank", "charger", "cable",
+                           "watch", "hub", "speaker", "auriculares",
+                           "cargador", "cargadores", "reloj", "altavoz"))
+        _variant = re.search(r"粉色|皮带|款|颜色|壳|套|膜", question)
         if intent == "product_info" and not risk_reason and not re.search(r"哪个|对比|区别|比较", question):
             products = (db.query(Product)
                         .filter(Product.tenant_id == tenant_id)
@@ -377,6 +386,24 @@ def answer_question(
                     (pr.name if language == "zh" else (pr.name_en or pr.name))
                     for pr in products)
                 closest = hits[0]["doc_title"] if hits else (products[0].name if language == "zh" else (products[0].name_en or products[0].name))
+                if _known_prod and not _variant:
+                    neg = {
+                        "zh": (f"您好，这款产品我们有在售（{names}），"
+                               f"但您问的这个属性/说法在产品资料里没有，"
+                               f"我不能确认。需要我介绍它的参数和价格吗？"),
+                        "en": (f"Hi, we do carry this product ({names}), "
+                               f"but we don't carry that feature/version — "
+                               f"it's not in our product materials. "
+                               f"Want its specs and price?"),
+                        "es": (f"Hola, sí tenemos este producto ({names}), "
+                               f"pero no tenemos esa característica/versión."),
+                    }
+                    return finish(
+                        neg.get(language, neg["en"]),
+                        confidence=max(confidence, 0.8), needs_human=False,
+                        reason="在售产品但属性无依据，已明确说明",
+                        citations=citations, provider=routing.LOCAL_PROVIDER,
+                        route=route, context_text=context_text)
                 neg = {
                     "zh": (f"您好，您问的这款/这个属性我们没有。"
                            f"我们目前在售的是：{names}。"

@@ -111,7 +111,7 @@ _INTENT_RULES: list[tuple[str, re.Pattern]] = [
 _PRODUCT_HINT = re.compile(
     r"power bank|charger|cable|magsafe|gan|充电宝|充电器|数据线|"
     r"earbuds|smart watch|fitness watch|charging station|usb-c hub|\bhub\b|speaker|"
-    r"降噪耳机|无线耳机|耳机|智能手表|手表|充电座|扩展坞|蓝牙音箱|音箱|"
+    r"降噪耳机|无线耳机|耳机|耳几|powerbank|headphones|智能手表|手表|充电座|扩展坞|蓝牙音箱|音箱|"
     r"bater[ií]a|cargador|auriculares|reloj inteligente|altavoz|concentrador|estaci[oó]n de carga|"
     r"规格|兼容|保修|warranty|garant[ií]a|库存|stock|price|价格",
     re.I,
@@ -137,7 +137,8 @@ def classify_intent(message: str) -> tuple[str, float]:
                  r".{0,10}(多久|几天|怎么算|多少|政策|范围|费用|时效|吗|时间|"
                  r"how long|policy|cost|free)"
                  r"|(多久|几天).{0,4}(送到|到货|发货)"
-                 r"|包邮吗|免运费吗|free shipping",
+                 r"|包邮吗|免运费吗|free shipping"
+                 r"|(退货|退款|发票|保修|配送|运费)政策|发票怎么开|能开发票吗",
                  message or "", re.I) and not re.search(
                      r"我的|我买|订单|包裹在哪|还没到|my order|my package",
                      message or "", re.I):
