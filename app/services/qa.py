@@ -283,6 +283,30 @@ def answer_question(
                           confidence=0.95, needs_human=False, reason=None,
                           citations=citations, provider=routing.LOCAL_PROVIDER,
                           route=route, context_text=context_text)
+    # 目录存在性直答：问卖不卖某物且不在目录关键词内，明说没有（用户实测）
+    if intent == "product_info" and re.search(
+            r"有无|卖不卖|(你们)?(卖|有).{1,12}吗|do you (sell|have)",
+            question, re.I):
+        _known = ("耳机", "充电宝", "充电器", "数据线", "手表", "充电座",
+                  "扩展坞", "音箱", "earbuds", "power bank", "charger",
+                  "cable", "watch", "hub", "speaker", "altavoz",
+                  "auriculares", "reloj", "cargador")
+        if not any(w in question.lower() for w in _known):
+            products = (db.query(Product)
+                        .filter(Product.tenant_id == tenant_id)
+                        .order_by(Product.id).all())
+            if products:
+                names = "、".join(
+                    (pr.name if language == "zh" else (pr.name_en or pr.name))
+                    for pr in products)
+                neg = {"zh": f"您好，这个我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
+                       "en": f"Hi, we don't carry that. Our current range: {names}. Want details on any of these?",
+                       "es": f"Hola, no tenemos eso. Nuestro catálogo: {names}."}
+                return finish(neg.get(language, neg["en"]), confidence=0.9,
+                              needs_human=False,
+                              reason="目录无此商品，已明确答复没有",
+                              citations=[], provider=routing.LOCAL_PROVIDER,
+                              route=route, context_text=context_text)
     if intent == "wholesale":
         # 批发双标（审计 M1）：直接引批发政策文档实质答复，agent 层再转人工报价
         doc = (db.query(KnowledgeDoc)
@@ -318,7 +342,7 @@ def answer_question(
         # 目录型否定答复（2026-12-18 用户定）：问不存在的款式/属性，
         # 有就是有、没有就是没有——明说没有并推荐在售款，不转人工。
         # 仅限产品意图且检索到相关产品时；其余无依据问题仍转人工。
-        if intent == "product_info" and hits and not risk_reason and not re.search(r"哪个|对比|区别|比较", question):
+        if intent == "product_info" and not risk_reason and not re.search(r"哪个|对比|区别|比较", question):
             products = (db.query(Product)
                         .filter(Product.tenant_id == tenant_id)
                         .order_by(Product.id).all())
@@ -326,7 +350,7 @@ def answer_question(
                 names = "、".join(
                     (pr.name if language == "zh" else (pr.name_en or pr.name))
                     for pr in products)
-                closest = hits[0]["doc_title"]
+                closest = hits[0]["doc_title"] if hits else (products[0].name if language == "zh" else (products[0].name_en or products[0].name))
                 neg = {
                     "zh": (f"您好，您问的这款/这个属性我们没有。"
                            f"我们目前在售的是：{names}。"
