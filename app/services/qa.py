@@ -304,7 +304,9 @@ def answer_question(
                     .filter(Product.tenant_id == tenant_id)
                     .order_by(Product.id).all())
         _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
-        _matched = [pr for pr in products if pr.sku in _hit_skus] or [
+        _matched = [pr for pr in products
+                    if any(pr.sku == h or pr.sku.startswith(h)
+                           for h in _hit_skus)] or [
             pr for pr in products
             if any(w in question for n in (4, 3)
                    for w in (pr.name[i:i+n]
@@ -325,7 +327,7 @@ def answer_question(
             _residue = _residue.replace(_w, "")
         _attr_words = re.search(
             r"续航|保修|防水|价格|多少钱|容量|功率|重量|颜色|粉色|皮带|款|"
-            r"尺寸|材质|兼容|支持|warranty|waterproof|battery|price|color|"
+            r"尺寸|材质|兼容|支持|壳|套|膜|warranty|waterproof|battery|price|color|pink|red|blue|"
             r"garantía|precio|color", question, re.I)
         if _matched and products and not _attr_words:
             lines = "；".join(
