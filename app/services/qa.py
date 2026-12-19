@@ -305,14 +305,14 @@ def answer_question(
                     .order_by(Product.id).all())
         _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
         _matched = [pr for pr in products if pr.sku in _hit_skus]
-        _residue = question
+        _residue = question.lower()
         for _w in list(_kw_sku2) + ["你们", "有无", "有没有", "卖不卖", "上架",
                                     "有吗", "卖", "有", "吗", "？", "?", " ",
                                     "do you sell", "do you have", "do you carry",
                                     "¿tienen", "¿venden", "¿hay", "tienen",
                                     "venden", "hay", "the", "a", "an"]:
             _residue = _residue.replace(_w, "")
-        if _matched and products and len(_residue.strip()) <= 1:
+        if _matched and products and len(_residue.strip()) <= 1 and not re.search(r"壳|套|膜|粉色|皮带|款", question):
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
