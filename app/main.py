@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import Base, SessionLocal, engine, ensure_schema
-from .catalog_seed import seed_catalog_v2_if_needed
+from .catalog_seed import seed_catalog_v2_if_needed, seed_csv_products_if_needed
 from .knowledge_seed import seed_knowledge_if_empty
 from .models import Tenant, User
 from .routers import (
@@ -92,6 +92,7 @@ async def lifespan(_app: FastAPI):
         seed_stage2_if_needed(db)
         seed_knowledge_if_empty(db)
         seed_catalog_v2_if_needed(db)
+        seed_csv_products_if_needed(db)
         seed_stage3_if_needed(db)
         seed_stage4_if_needed(db)
         seed_stage5_if_needed(db)

@@ -48,3 +48,44 @@ def get_order(
             "estimated_delivery": shipment.estimated_delivery,
         },
     }
+
+
+@router.post("/products/import")
+def import_products_csv(
+    body: dict,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """商家 CSV 产品导入：sku,name,name_en,price_usd,stock,warranty_months,specs"""
+    if user.role == "viewer":
+        raise HTTPException(status_code=403, detail="只读角色不能导入产品")
+    import csv as _csv
+    import io as _io
+    content = (body or {}).get("content") or ""
+    if len(content) > 1_000_000:
+        raise HTTPException(status_code=413, detail="CSV 过大（上限 1MB）")
+    existing = {pr.sku: pr for pr in db.scalars(
+        select(Product).where(Product.tenant_id == user.tenant_id)).all()}
+    added = updated = 0
+    for row in _csv.DictReader(_io.StringIO(content)):
+        sku = (row.get("sku") or "").strip()
+        name = (row.get("name") or "").strip()
+        if not sku or not name:
+            continue
+        pr = existing.get(sku)
+        if pr is None:
+            pr = Product(tenant_id=user.tenant_id, sku=sku, source="csv_import")
+            db.add(pr); added += 1
+        else:
+            updated += 1
+        pr.name = name
+        pr.name_en = (row.get("name_en") or "").strip()
+        try:
+            pr.price_usd = float(row.get("price_usd") or 0)
+            pr.stock = int(float(row.get("stock") or 0))
+            pr.warranty_months = int(float(row.get("warranty_months") or 12))
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"数值列格式错误：{sku}")
+        pr.specs = (row.get("specs") or "").strip()
+    db.commit()
+    return {"added": added, "updated": updated}

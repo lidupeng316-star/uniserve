@@ -304,8 +304,14 @@ def answer_question(
                     .filter(Product.tenant_id == tenant_id)
                     .order_by(Product.id).all())
         _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
-        _matched = [pr for pr in products if pr.sku in _hit_skus]
+        _matched = [pr for pr in products if pr.sku in _hit_skus] or [
+            pr for pr in products
+            if any(len(w) >= 3 and w in question
+                   for w in (pr.name[i:i+4] for i in range(len(pr.name) - 3)))]
         _residue = question.lower()
+        for _pr in _matched:
+            for _i in range(len(_pr.name) - 2):
+                _residue = _residue.replace(_pr.name[_i:_i+4], "")
         for _w in ["do you sell", "do you have", "do you carry",
                    "¿tienen", "¿venden", "¿hay"] + list(_kw_sku2) + [
                    "你们", "有无", "有没有", "卖不卖", "上架",
@@ -329,7 +335,8 @@ def answer_question(
         if _matched and products and re.search(r"壳|套|膜", question):
             names = "、".join(
                 (pr.name if language == "zh" else (pr.name_en or pr.name))
-                for pr in products)
+                for pr in products[:12]) + (
+                f" 等共 {len(products)} 款" if len(products) > 12 else "")
             neg = {"zh": f"您好，这个配件我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
                    "en": f"Hi, we don't carry that accessory. Our current range: {names}.",
                    "es": f"Hola, no tenemos ese accesorio. Nuestro catálogo: {names}."}
@@ -340,7 +347,8 @@ def answer_question(
         if not _matched and products and len(_residue) <= 12:
             names = "、".join(
                 (pr.name if language == "zh" else (pr.name_en or pr.name))
-                for pr in products)
+                for pr in products[:12]) + (
+                f" 等共 {len(products)} 款" if len(products) > 12 else "")
             neg = {"zh": f"您好，这个我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
                    "en": f"Hi, we don't carry that. Our current range: {names}. Want details on any of these?",
                    "es": f"Hola, no tenemos eso. Nuestro catálogo: {names}."}
@@ -398,7 +406,8 @@ def answer_question(
             if products:
                 names = "、".join(
                     (pr.name if language == "zh" else (pr.name_en or pr.name))
-                    for pr in products)
+                    for pr in products[:12]) + (
+                    f" 等共 {len(products)} 款" if len(products) > 12 else "")
                 closest = hits[0]["doc_title"] if hits else (products[0].name if language == "zh" else (products[0].name_en or products[0].name))
                 if _known_prod and not _variant:
                     neg = {

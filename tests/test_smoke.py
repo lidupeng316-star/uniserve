@@ -103,10 +103,11 @@ def test_tenant_isolation(client):
 def test_products_orders_stats(client):
     headers = login(client)
     products = client.get("/api/products", headers=headers).json()
-    assert [p["sku"] for p in products] == [
+    assert [p["sku"] for p in products[:8]] == [
         "PB-MAG-10000", "CH-GAN-65W", "CB-BRAID-2M", "EB-ANC-PRO",
         "SW-FIT-S2", "ST-MAG-3IN1", "HB-USBC-7IN1", "SP-BT-MINI",
     ]
+    assert len(products) >= 208  # CSV 扩充 200 款
 
     order = client.get("/api/orders/112-4839201-7738456", headers=headers).json()
     assert order["status"] == "shipped"

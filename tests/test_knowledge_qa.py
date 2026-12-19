@@ -182,4 +182,4 @@ def test_catalog_v2_new_products_qa_and_idempotent_upgrade(client):
     with SessionLocal() as db:
         assert seed_catalog_v2_if_needed(db) is False
     products = client.get("/api/products", headers=headers).json()
-    assert len(products) == 8
+    assert len(products) >= 208

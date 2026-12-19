@@ -160,3 +160,29 @@ def seed_catalog_v2_if_needed(db: Session) -> bool:
             ensure_ascii=False)))
     db.commit()
     return True
+
+
+def seed_csv_products_if_needed(db):
+    """演示目录扩充：app/data/products.csv 200 款产品幂等导入。"""
+    import csv as _csv
+    from pathlib import Path as _P
+    from .models import Product as _Product
+    path = _P(__file__).parent / "data" / "products.csv"
+    if not path.exists():
+        return
+    existing = {pr.sku for pr in db.query(_Product).filter(
+        _Product.tenant_id == 1).all()}
+    added = 0
+    with path.open(encoding="utf-8") as f:
+        for row in _csv.DictReader(f):
+            if row["sku"] in existing:
+                continue
+            db.add(_Product(
+                tenant_id=1, sku=row["sku"], name=row["name"],
+                name_en=row["name_en"], price_usd=float(row["price_usd"]),
+                stock=int(row["stock"]),
+                warranty_months=int(row["warranty_months"]),
+                specs=row["specs"], source="csv_import"))
+            added += 1
+    if added:
+        db.commit()
