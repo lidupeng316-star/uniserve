@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 
 from .. import config
 from ..models import AgentSession
-from . import audit, compliance, qa, routing, safety, tools
+from . import ai_config, audit, compliance, llm, qa, routing, safety, tools
 from .intents import classify_intent
 from .textutil import detect_language
 
@@ -380,6 +380,13 @@ def _handle_message_locked(
 
     transition(AgentState.INTENT, "message_received")
     new_intent, intent_conf = classify_intent(message)
+    # 模型意图分类（2026-12-19）：正则低置信/通用问答时用大模型复判，
+    # 安全类已在上面拦截；无模型配置时保持正则结果（本地零费用不变）
+    if intent_conf < 0.8 or new_intent == "general_qa":
+        _llm_intent = llm.classify_intent_llm(
+            message, cfg=ai_config.effective_config(db, tenant_id))
+        if _llm_intent:
+            new_intent, intent_conf = _llm_intent, 0.85
     extracted = extract_slots(message)
     filled_before = {k for k in ("order_no", "email", "phone", "reason") if slots.get(k)}
     slots.update({k: v for k, v in extracted.items() if v})
