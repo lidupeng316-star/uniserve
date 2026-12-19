@@ -139,10 +139,15 @@ def classify_intent(message: str) -> tuple[str, float]:
                  r"|(多久|几天).{0,4}(送到|到货|发货)"
                  r"|包邮吗|免运费吗|free shipping"
                  r"|(退货|退款|发票|保修|配送|运费)政策|发票怎么开|能开发票吗"
-                 r"|周六|周日|周末.{0,6}(下单|发货|配送)|tracking.{0,12}(no|not|sin)|envío a|entrega a",
-                 message or "", re.I) and not re.search(
-                     r"我的|我买|订单|包裹在哪|还没到|my order|my package",
-                     message or "", re.I):
+                 r"|周六|周日|周末.{0,6}(下单|发货|配送)|tracking.{0,12}(no|not|sin)|envío a|entrega a"
+                 r"|order on (saturday|sunday|weekend)|tracking.{0,20}(no movement|how long)",
+                 message or "", re.I) and not (
+                     re.search(r"我的|我买|订单|包裹在哪|还没到|my order|my package",
+                               message or "", re.I)
+                     and not re.search(
+                         r"order on (saturday|sunday|weekend)|"
+                         r"tracking.{0,20}(no movement|how long)",
+                         message or "", re.I)):
         return "general_qa", 0.85
     for intent, pattern in _INTENT_RULES:
         if pattern.search(message or ""):

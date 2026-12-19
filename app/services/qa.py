@@ -308,7 +308,7 @@ def answer_question(
                     "净化器": "SKU-13", "扫地机器人": "SKU-14",
                     "投影仪": "SKU-15", "显示器支架": "SKU-17",
                     "移动硬盘": "SKU-18", "路由器": "SKU-19",
-                    "手机壳": "SKU-00", "phone case": "SKU-00",
+                    "手机壳": "SKU-00", "手记壳": "SKU-00", "phone case": "SKU-00",
                     "keyboard": "SKU-01", "mouse": "SKU-02",
                     "backpack": "SKU-05", "funda": "SKU-00",
                     "teclado": "SKU-01", "ratón": "SKU-02",
@@ -349,7 +349,7 @@ def answer_question(
                 or "fundas para auriculares" in _ql
                 or "funda para auriculares" in _ql):
             _matched = []
-        if "手机壳" in question:
+        if "手机壳" in question or "手记壳" in question:
             _attr_words = None
         if _matched and products and not _attr_words:
             lines = "；".join(
