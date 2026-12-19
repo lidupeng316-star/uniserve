@@ -250,7 +250,8 @@
       <section class="chat" aria-label="客服对话">
         <div class="chat-head">
           <div class="title"><span class="dot"></span>AI 客服 · 真系统在线</div>
-          <div class="sub">智谱 glm-4-flash 生成 · 答复带引用 · 没有就明说 · 中/英/西</div>
+          <div class="sub">智谱 glm-4-flash 生成 · 答复带引用 · 没有就明说 · 中/英/西
+            <button id="newSession" style="float:right;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:2px 12px;cursor:pointer;font-size:12px">新会话</button></div>
         </div>
         <div id="messages" aria-live="polite"></div>
         <div class="quick">
@@ -394,18 +395,23 @@ function traceHtml(data) {
       `[${c.index}] ${escapeHtml(c.doc_title)}`).join("；") + `</div>`;
   }
   h += `</div>`;
-  if (data.needs_human) h += `<div><span class="handoff-badge">已转人工客服跟进</span></div>`;
+  if (data.needs_human) h += `<div><span class="handoff-badge">已转人工客服跟进</span> <span style="color:var(--muted);font-size:12px">人工会在工作时间回复；你也可以继续问其他产品问题，不用等。</span></div>`;
   return h;
 }
-async function ask() {
+async function ask(retryQ) {
   const input = document.getElementById("question");
   const btn = document.getElementById("askBtn");
-  const q = input.value.trim();
+  const q = (retryQ || input.value).trim();
   if (!q || btn.disabled) return;
-  addMsg("buyer", "买家", q);
-  input.value = "";
-  btn.disabled = true;
+  if (!retryQ) { addMsg("buyer", "买家", q); input.value = ""; }
+  btn.disabled = true; btn.textContent = "生成中…";
+  const t0 = Date.now();
   const pending = addMsg("ai", "AI 客服", "检索知识库并生成答复中…");
+  const timer = setInterval(() => {
+    const sec = Math.round((Date.now() - t0) / 1000);
+    if (sec >= 3) pending.lastChild.textContent =
+      `检索知识库并生成答复中…已等待 ${sec} 秒，大模型生成通常 2–10 秒`;
+  }, 1000);
   try {
     const resp = await fetch("/api/widget/chat", {
       method: "POST",
@@ -417,13 +423,25 @@ async function ask() {
       throw new Error(detail || "请求失败，请稍后重试");
     }
     const data = await resp.json();
-    pending.remove();
+    clearInterval(timer); pending.remove();
     addMsg("ai", "AI 客服", data.answer, traceHtml(data));
   } catch (e) {
-    pending.remove();
-    addMsg("ai", "AI 客服", e.message);
-  } finally { btn.disabled = false; }
+    clearInterval(timer); pending.remove();
+    const div = addMsg("ai", "AI 客服",
+      `没发出去：${e.message}。你的问题没丢，点重试即可。`);
+    const rb = document.createElement("button");
+    rb.textContent = "重试这一条";
+    rb.style.cssText = "margin-top:6px;border-radius:999px;padding:3px 14px;cursor:pointer";
+    rb.onclick = () => { div.remove(); ask(q); };
+    div.appendChild(document.createElement("br")); div.appendChild(rb);
+  } finally { btn.disabled = false; btn.textContent = "发送"; }
 }
+document.getElementById("newSession").addEventListener("click", () => {
+  sessionKey = "w-" + Math.random().toString(36).slice(2, 12);
+  sessionStorage.setItem("uniserve_widget_session", sessionKey);
+  messages.innerHTML = "";
+  addMsg("ai", "AI 客服", "新会话开始，之前的上下文已清空。想问点什么？");
+});
 document.getElementById("question").addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); }
 });
