@@ -310,8 +310,9 @@ def answer_question(
                    for w in (pr.name[i:i+4] for i in range(len(pr.name) - 3)))]
         _residue = question.lower()
         for _pr in _matched:
-            for _i in range(len(_pr.name) - 2):
-                _residue = _residue.replace(_pr.name[_i:_i+4], "")
+            for _n in (4, 3):
+                for _i in range(len(_pr.name) - _n + 1):
+                    _residue = _residue.replace(_pr.name[_i:_i+_n], "")
         for _w in ["do you sell", "do you have", "do you carry",
                    "¿tienen", "¿venden", "¿hay"] + list(_kw_sku2) + [
                    "你们", "有无", "有没有", "卖不卖", "上架",
