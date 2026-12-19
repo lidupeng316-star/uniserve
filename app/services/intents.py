@@ -140,9 +140,12 @@ def classify_intent(message: str) -> tuple[str, float]:
     if re.search(r"(return|refund|devolución).{0,10}"
                  r"(policy|how|cuánto)"
                  r"|(how|what).{0,20}(return|refund) (policy|process|work)"
-                 r"|return policy|refund policy|política de devolución",
+                 r"|return policy|refund policy|política de devolución"
+                 r"|how do i (start|begin) a return|签收.{0,8}(退货|换货)"
+                 r"|(几天|多久)内.{0,4}(退货|换货)|退货(期限|时限|流程|条件)"
+                 r"|优惠码|promo code|coupon code|发票|invoice",
                  message or "", re.I) and not re.search(
-                     r"我要退|我想退|申请退|i want to return|quiero devolver",
+                     r"我要退|我想退|申请退|i want to return|quiero devolver|order number|photo",
                      message or "", re.I):
         return "general_qa", 0.85
     # 配送/运费政策咨询不是查单（UniEval core 回归）：无订单指代时走问答
