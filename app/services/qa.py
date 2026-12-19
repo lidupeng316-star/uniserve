@@ -349,6 +349,8 @@ def answer_question(
                 or "fundas para auriculares" in _ql
                 or "funda para auriculares" in _ql):
             _matched = []
+        if "手机壳" in question:
+            _attr_words = None
         if _matched and products and not _attr_words:
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
