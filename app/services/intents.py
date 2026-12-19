@@ -150,7 +150,7 @@ def classify_intent(message: str) -> tuple[str, float]:
     if _PRODUCT_HINT.search(message or ""):
         return "product_info", 0.8
     # 「你们卖X吗/有X吗」目录型问题走产品意图（没有就明说没有）
-    if re.search(r"(你们)?(卖|有).{1,12}吗|有无.{1,12}|有没有.{1,12}|卖不卖.{1,12}|上架.{0,8}吗|^.{1,8}有吗|do you (sell|have)|¿(venden|tienen)",
+    if re.search(r"(你们)?(卖|有).{1,12}吗|有无.{1,12}|有没有.{1,12}|卖不卖.{1,12}|.{1,12}卖不卖|卖.{1,12}吗|上架.{0,8}吗|^.{1,8}有吗|do you (sell|have)|¿(venden|tienen)",
                  message or "", re.I):
         return "product_info", 0.75
     if _ORDER_NO.search(message or ""):

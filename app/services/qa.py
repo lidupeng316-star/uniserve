@@ -341,8 +341,13 @@ def answer_question(
         _attr_words = re.search(
             r"续航|保修|防水|价格|多少钱|容量|功率|重量|颜色|粉色|皮带|款|"
             r"尺寸|材质|兼容|支持|壳|套|膜|warranty|waterproof|battery|price|color|pink|red|blue|"
-            r"garantía|precio|color", question, re.I)
+            r"garantía|precio|color|rosa|blanco|madera|grande|wooden|white|large|木质|白色|大号|头戴", question, re.I)
         if ("显示器" in question and "支架" not in question):
+            _matched = []
+        _ql = question.lower()
+        if ("headphone case" in _ql or "earbud case" in _ql
+                or "fundas para auriculares" in _ql
+                or "funda para auriculares" in _ql):
             _matched = []
         if _matched and products and not _attr_words:
             lines = "；".join(
