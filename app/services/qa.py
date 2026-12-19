@@ -310,9 +310,12 @@ def answer_question(
                    "¿tienen", "¿venden", "¿hay"] + list(_kw_sku2) + [
                    "你们", "有无", "有没有", "卖不卖", "上架",
                    "有吗", "卖", "有", "吗", "？", "?", " ",
-                   "tienen", "venden", "hay", "the", "a", "an"]:
+                   "tienen", "venden", "hay", "the", "a", "an",
+                   "请问一下", "请问", "你们店里", "店里", "出售", "在售",
+                   "有没有卖", "卖不卖", "麻烦问下", "想问下", "问一下",
+                   "老板", "亲", "您好", "你好", "哈喽", "hi", "hello"]:
             _residue = _residue.replace(_w, "")
-        if _matched and products and len(_residue.strip()) <= 1 and not re.search(r"壳|套|膜|粉色|皮带|款", question):
+        if _matched and products and len(_residue.strip()) <= 2 and not re.search(r"壳|套|膜|粉色|皮带|款", question):
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])

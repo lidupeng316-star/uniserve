@@ -396,7 +396,11 @@ def _handle_message_locked(
     if intent_conf < 0.8:
         _llm_intent = llm.classify_intent_llm(
             message, cfg=ai_config.effective_config(db, tenant_id))
-        if _llm_intent:
+        if _llm_intent and not (
+                _llm_intent == "greeting"
+                and not re.fullmatch(
+                    r"(hi|hello|hey|hola|buenas|你好|您好|哈喽|早上好|下午好)"
+                    r"[\s!！。.]*", message.strip(), re.I)):
             new_intent, intent_conf = _llm_intent, 0.85
     extracted = extract_slots(message)
     filled_before = {k for k in ("order_no", "email", "phone", "reason") if slots.get(k)}
