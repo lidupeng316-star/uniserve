@@ -323,7 +323,11 @@ def answer_question(
                    "有没有卖", "卖不卖", "麻烦问下", "想问下", "问一下",
                    "老板", "亲", "您好", "你好", "哈喽", "hi", "hello"]:
             _residue = _residue.replace(_w, "")
-        if _matched and products and len(_residue.strip()) <= 2 and not re.search(r"粉色|皮带|款", question):
+        _attr_words = re.search(
+            r"续航|保修|防水|价格|多少钱|容量|功率|重量|颜色|粉色|皮带|款|"
+            r"尺寸|材质|兼容|支持|warranty|waterproof|battery|price|color|"
+            r"garantía|precio|color", question, re.I)
+        if _matched and products and not _attr_words:
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])

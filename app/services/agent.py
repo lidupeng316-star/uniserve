@@ -391,6 +391,11 @@ def _handle_message_locked(
 
     transition(AgentState.INTENT, "message_received")
     new_intent, intent_conf = classify_intent(message)
+    # 指代追问承接上轮意图（那这个呢/¿Y eso?/And that one?）
+    if re.fullmatch(r"(那|这)?(个|这个|那个)?呢[？?]?|and that one[?]?|"
+                    r"¿?y eso[?]?|what about (that|it)[?]?",
+                    message.strip(), re.I) and sess.intent:
+        new_intent, intent_conf = sess.intent, 0.9
     # 模型意图分类（2026-12-19）：正则低置信/通用问答时用大模型复判，
     # 安全类已在上面拦截；无模型配置时保持正则结果（本地零费用不变）
     if intent_conf < 0.8:
