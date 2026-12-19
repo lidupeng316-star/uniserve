@@ -129,9 +129,22 @@ def classify_intent(message: str) -> tuple[str, float]:
     """意图分类 provider 接口。默认 local_rules；llm provider 未实现时回退。"""
     # config.AGENT_INTENT_PROVIDER == "llm" 时将来在此接 LLM 分类，
     # 当前未实现 → 如实走本地规则，不假装调用大模型。
+    if re.search(r"do you (sell|have|carry)|¿(venden|tienen)|有无|有没有|卖不卖",
+                 message or "", re.I) and not re.search(
+                     r"wholesale|bulk|批发|mayorista", message or "", re.I):
+        return "product_info", 0.9
     # 保修申请/期限是产品政策咨询，不因含 replacement 就走退货槽位流
     if _WARRANTY_CLAIM.search(message or ""):
         return "product_info", 0.85
+    # 政策类咨询泛化：退货/订单/物流政策问法走问答，不进槽位流
+    if re.search(r"(return|refund|devolución).{0,10}"
+                 r"(policy|how|cuánto)"
+                 r"|(how|what).{0,20}(return|refund) (policy|process|work)"
+                 r"|return policy|refund policy|política de devolución",
+                 message or "", re.I) and not re.search(
+                     r"我要退|我想退|申请退|i want to return|quiero devolver",
+                     message or "", re.I):
+        return "general_qa", 0.85
     # 配送/运费政策咨询不是查单（UniEval core 回归）：无订单指代时走问答
     if re.search(r"(配送|运费|发货|物流|包邮|免邮|shipping|delivery|envío)"
                  r".{0,10}(多久|几天|怎么算|多少|政策|范围|费用|时效|吗|时间|"

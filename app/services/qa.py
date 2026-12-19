@@ -293,7 +293,7 @@ def answer_question(
                     "充电宝": "PB-MAG-10000", "数据线": "CB-BRAID-2M",
                     "充电座": "ST-MAG-3IN1", "扩展坞": "HB-USBC-7IN1",
                     "speaker": "SP-BT-MINI", "earbuds": "EB-ANC-PRO",
-                    "headphones": "EB-ANC-PRO", "powerbank": "PB-MAG-10000",
+                    "headphones": "EB-ANC-PRO", "headphons": "EB-ANC-PRO", "powerbank": "PB-MAG-10000",
                     "cargadores": "CH-GAN-65W", "耳几": "EB-ANC-PRO",
                     "watch": "SW-FIT-S2", "charger": "CH-GAN-65W",
                     "power bank": "PB-MAG-10000", "cable": "CB-BRAID-2M",
