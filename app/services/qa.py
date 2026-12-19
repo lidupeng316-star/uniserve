@@ -306,8 +306,9 @@ def answer_question(
         _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
         _matched = [pr for pr in products if pr.sku in _hit_skus] or [
             pr for pr in products
-            if any(len(w) >= 3 and w in question
-                   for w in (pr.name[i:i+4] for i in range(len(pr.name) - 3)))]
+            if any(w in question for n in (4, 3)
+                   for w in (pr.name[i:i+n]
+                             for i in range(len(pr.name) - n + 1)))]
         _residue = question.lower()
         for _pr in _matched:
             for _n in (4, 3):
