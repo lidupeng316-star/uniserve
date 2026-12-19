@@ -306,8 +306,21 @@ def _handle_message_locked(
                 "security_blocked": bool(security and security.get("blocked")),
             },
         )
+        # 转人工带摘要（2026-12-19）：人工接手不用从零看对话
+        handoff_summary = None
+        if needs_human:
+            from .intents import intent_label
+            _slot_txt = "；".join(
+                f"{k}={v}" for k, v in slots.items()
+                if v and not k.startswith("_")) or "无"
+            handoff_summary = (
+                f"【转人工摘要】意图：{intent_label(intent)}；"
+                f"原因：{reason or '需人工处理'}；"
+                f"买家原话：{message[:200]}；已收集信息：{_slot_txt}；"
+                f"建议回复草稿：{answer[:200]}")
         db.commit()
         return {
+            "handoff_summary": handoff_summary,
             "answer": answer, "language": lang, "intent": intent,
             "state": sess.state, "state_trace": trace,
             "slots": tools.mask_params(

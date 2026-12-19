@@ -283,30 +283,54 @@ def answer_question(
                           confidence=0.95, needs_human=False, reason=None,
                           citations=citations, provider=routing.LOCAL_PROVIDER,
                           route=route, context_text=context_text)
-    # 目录存在性直答：问卖不卖某物且不在目录关键词内，明说没有（用户实测）
+    # 目录存在性直答（UniEval 补测后重做）：在售明说有、整类不存在明说没有
     if intent == "product_info" and re.search(
-            r"有无|卖不卖|(你们)?(卖|有).{1,12}吗|do you (sell|have)",
+            r"有无|有没有|卖不卖|上架.{0,8}吗|^.{1,8}有吗|(你们)?(卖|有).{1,12}吗|"
+            r"do you (sell|have|carry)|in stock",
             question, re.I):
-        _known = ("耳机", "充电宝", "充电器", "数据线", "手表", "充电座",
-                  "扩展坞", "音箱", "earbuds", "power bank", "charger",
-                  "cable", "watch", "hub", "speaker", "altavoz",
-                  "auriculares", "reloj", "cargador")
-        if not any(w in question.lower() for w in _known):
-            products = (db.query(Product)
-                        .filter(Product.tenant_id == tenant_id)
-                        .order_by(Product.id).all())
-            if products:
-                names = "、".join(
-                    (pr.name if language == "zh" else (pr.name_en or pr.name))
-                    for pr in products)
-                neg = {"zh": f"您好，这个我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
-                       "en": f"Hi, we don't carry that. Our current range: {names}. Want details on any of these?",
-                       "es": f"Hola, no tenemos eso. Nuestro catálogo: {names}."}
-                return finish(neg.get(language, neg["en"]), confidence=0.9,
-                              needs_human=False,
-                              reason="目录无此商品，已明确答复没有",
-                              citations=[], provider=routing.LOCAL_PROVIDER,
-                              route=route, context_text=context_text)
+        _kw_sku2 = {"音箱": "SP-BT-MINI", "耳机": "EB-ANC-PRO",
+                    "手表": "SW-FIT-S2", "充电器": "CH-GAN-65W",
+                    "充电宝": "PB-MAG-10000", "数据线": "CB-BRAID-2M",
+                    "充电座": "ST-MAG-3IN1", "扩展坞": "HB-USBC-7IN1",
+                    "speaker": "SP-BT-MINI", "earbuds": "EB-ANC-PRO",
+                    "watch": "SW-FIT-S2", "charger": "CH-GAN-65W",
+                    "power bank": "PB-MAG-10000", "cable": "CB-BRAID-2M",
+                    "hub": "HB-USBC-7IN1", "altavoz": "SP-BT-MINI",
+                    "auriculares": "EB-ANC-PRO", "reloj": "SW-FIT-S2",
+                    "cargador": "CH-GAN-65W"}
+        products = (db.query(Product)
+                    .filter(Product.tenant_id == tenant_id)
+                    .order_by(Product.id).all())
+        _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
+        _matched = [pr for pr in products if pr.sku in _hit_skus]
+        _residue = question
+        for _w in list(_kw_sku2) + ["你们", "有无", "有没有", "卖不卖", "上架",
+                                    "有吗", "卖", "有", "吗", "？", "?", " ",
+                                    "do you sell", "do you have"]:
+            _residue = _residue.replace(_w, "")
+        if _matched and products and len(_residue) <= 4:
+            lines = "；".join(
+                f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
+                f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
+            ans = {"zh": f"您好，有的。我们在售：{lines}。需要我介绍参数或保修吗？",
+                   "en": f"Hi, yes we carry it: {lines}. Want specs or warranty details?",
+                   "es": f"Hola, sí lo tenemos: {lines}."}
+            return finish(ans.get(language, ans["en"]), confidence=0.95,
+                          needs_human=False, reason=None, citations=[],
+                          provider=routing.LOCAL_PROVIDER, route=route,
+                          context_text=context_text)
+        if not _matched and products and len(_residue) <= 12:
+            names = "、".join(
+                (pr.name if language == "zh" else (pr.name_en or pr.name))
+                for pr in products)
+            neg = {"zh": f"您好，这个我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
+                   "en": f"Hi, we don't carry that. Our current range: {names}. Want details on any of these?",
+                   "es": f"Hola, no tenemos eso. Nuestro catálogo: {names}."}
+            return finish(neg.get(language, neg["en"]), confidence=0.9,
+                          needs_human=False,
+                          reason="目录无此商品，已明确答复没有",
+                          citations=[], provider=routing.LOCAL_PROVIDER,
+                          route=route, context_text=context_text)
     if intent == "wholesale":
         # 批发双标（审计 M1）：直接引批发政策文档实质答复，agent 层再转人工报价
         doc = (db.query(KnowledgeDoc)

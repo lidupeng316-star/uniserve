@@ -831,6 +831,8 @@
                   <option value="text">纯文本</option><option value="csv">CSV</option>
                 </select></div>
             </div>
+            <div class="field"><label for="impFile">或选择文件（.md/.txt/.csv，自动填入下方）</label>
+              <input type="file" id="impFile" accept=".md,.txt,.csv" onchange="loadImportFile(this)"></div>
             <div class="field"><label for="impContent">内容</label>
               <textarea id="impContent" rows="7" placeholder="粘贴文档内容，同标题再次导入将生成新版本"></textarea></div>
             <button class="btn btn-primary" id="importBtn" onclick="importDoc()">导入并切分入库</button>
@@ -1516,6 +1518,19 @@ async function loadChunks(docId, btn) {
     div.querySelector(".chunk-body").textContent = c.content;
     chunkList.appendChild(div);
   }
+}
+function loadImportFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("impContent").value = reader.result;
+    const title = document.getElementById("impTitle");
+    if (!title.value) title.value = f.name.replace(/\.(md|txt|csv)$/i, "");
+    document.getElementById("impFormat").value =
+      f.name.endsWith(".csv") ? "csv" : f.name.endsWith(".md") ? "markdown" : "text";
+  };
+  reader.readAsText(f);
 }
 async function importDoc() {
   const notice = document.getElementById("importNotice");
