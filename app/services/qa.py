@@ -322,7 +322,7 @@ def answer_question(
                    "有没有卖", "卖不卖", "麻烦问下", "想问下", "问一下",
                    "老板", "亲", "您好", "你好", "哈喽", "hi", "hello"]:
             _residue = _residue.replace(_w, "")
-        if _matched and products and len(_residue.strip()) <= 2 and not re.search(r"壳|套|膜|粉色|皮带|款", question):
+        if _matched and products and len(_residue.strip()) <= 2 and not re.search(r"粉色|皮带|款", question):
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
@@ -333,7 +333,7 @@ def answer_question(
                           needs_human=False, reason=None, citations=[],
                           provider=routing.LOCAL_PROVIDER, route=route,
                           context_text=context_text)
-        if _matched and products and re.search(r"壳|套|膜", question):
+        if _matched and products and re.search(r"耳机壳|耳机套|保护套|贴膜", question):
             names = "、".join(
                 (pr.name if language == "zh" else (pr.name_en or pr.name))
                 for pr in products[:12]) + (
