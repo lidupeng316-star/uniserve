@@ -133,9 +133,11 @@ def classify_intent(message: str) -> tuple[str, float]:
     if _WARRANTY_CLAIM.search(message or ""):
         return "product_info", 0.85
     # 配送/运费政策咨询不是查单（UniEval core 回归）：无订单指代时走问答
-    if re.search(r"(配送|运费|发货|物流|shipping|delivery).{0,8}"
-                 r"(多久|几天|怎么算|政策|范围|费用|时效|how long|policy|cost)"
-                 r"|(多久|几天).{0,4}(送到|到货|发货)",
+    if re.search(r"(配送|运费|发货|物流|包邮|免邮|shipping|delivery|envío)"
+                 r".{0,10}(多久|几天|怎么算|多少|政策|范围|费用|时效|吗|时间|"
+                 r"how long|policy|cost|free)"
+                 r"|(多久|几天).{0,4}(送到|到货|发货)"
+                 r"|包邮吗|免运费吗|free shipping",
                  message or "", re.I) and not re.search(
                      r"我的|我买|订单|包裹在哪|还没到|my order|my package",
                      message or "", re.I):

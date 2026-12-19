@@ -345,9 +345,7 @@ def _handle_message_locked(
         r"不对|不是这个|改问|别答|我说的是|问的是|actually|no,? i mean|"
         r"meant|perdón,? pregunto", re.I)
     if (sess.state == AgentState.HANDOFF.value and not reset
-            and classify_intent(message)[0] in ("product_info", "general_qa")
-            and (_CORRECTION.search(message)
-                 or classify_intent(message)[1] >= 0.8)):
+            and classify_intent(message)[0] in ("product_info", "general_qa")):
         # 转人工后买家提出新的产品/通用问题：恢复自动答复，不困死在
         # handoff（人工工单仍在队列，AI 答新问题不取消人工跟进）。
         # 注入本身每轮独立拦截，恢复答产品题不泄露任何东西。

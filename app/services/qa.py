@@ -286,7 +286,7 @@ def answer_question(
     # 目录存在性直答（UniEval 补测后重做）：在售明说有、整类不存在明说没有
     if intent == "product_info" and re.search(
             r"有无|有没有|卖不卖|上架.{0,8}吗|^.{1,8}有吗|(你们)?(卖|有).{1,12}吗|"
-            r"do you (sell|have|carry)|in stock",
+            r"do you (sell|have|carry)|in stock|¿(tienen|venden|hay)|tienen .{1,20}\?",
             question, re.I):
         _kw_sku2 = {"音箱": "SP-BT-MINI", "耳机": "EB-ANC-PRO",
                     "手表": "SW-FIT-S2", "充电器": "CH-GAN-65W",
@@ -306,9 +306,11 @@ def answer_question(
         _residue = question
         for _w in list(_kw_sku2) + ["你们", "有无", "有没有", "卖不卖", "上架",
                                     "有吗", "卖", "有", "吗", "？", "?", " ",
-                                    "do you sell", "do you have"]:
+                                    "do you sell", "do you have", "do you carry",
+                                    "¿tienen", "¿venden", "¿hay", "tienen",
+                                    "venden", "hay", "the", "a", "an"]:
             _residue = _residue.replace(_w, "")
-        if _matched and products and len(_residue) <= 4:
+        if _matched and products and len(_residue.strip()) <= 1:
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
