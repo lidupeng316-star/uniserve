@@ -132,6 +132,14 @@ def classify_intent(message: str) -> tuple[str, float]:
     # 保修申请/期限是产品政策咨询，不因含 replacement 就走退货槽位流
     if _WARRANTY_CLAIM.search(message or ""):
         return "product_info", 0.85
+    # 配送/运费政策咨询不是查单（UniEval core 回归）：无订单指代时走问答
+    if re.search(r"(配送|运费|发货|物流|shipping|delivery).{0,8}"
+                 r"(多久|几天|怎么算|政策|范围|费用|时效|how long|policy|cost)"
+                 r"|(多久|几天).{0,4}(送到|到货|发货)",
+                 message or "", re.I) and not re.search(
+                     r"我的|我买|订单|包裹在哪|还没到|my order|my package",
+                     message or "", re.I):
+        return "general_qa", 0.85
     for intent, pattern in _INTENT_RULES:
         if pattern.search(message or ""):
             return intent, 0.92
