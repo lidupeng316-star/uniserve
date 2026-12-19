@@ -306,11 +306,11 @@ def answer_question(
         _hit_skus = {v for k, v in _kw_sku2.items() if k in question.lower()}
         _matched = [pr for pr in products if pr.sku in _hit_skus]
         _residue = question.lower()
-        for _w in list(_kw_sku2) + ["你们", "有无", "有没有", "卖不卖", "上架",
-                                    "有吗", "卖", "有", "吗", "？", "?", " ",
-                                    "do you sell", "do you have", "do you carry",
-                                    "¿tienen", "¿venden", "¿hay", "tienen",
-                                    "venden", "hay", "the", "a", "an"]:
+        for _w in ["do you sell", "do you have", "do you carry",
+                   "¿tienen", "¿venden", "¿hay"] + list(_kw_sku2) + [
+                   "你们", "有无", "有没有", "卖不卖", "上架",
+                   "有吗", "卖", "有", "吗", "？", "?", " ",
+                   "tienen", "venden", "hay", "the", "a", "an"]:
             _residue = _residue.replace(_w, "")
         if _matched and products and len(_residue.strip()) <= 1 and not re.search(r"壳|套|膜|粉色|皮带|款", question):
             lines = "；".join(
