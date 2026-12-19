@@ -323,6 +323,17 @@ def answer_question(
                           needs_human=False, reason=None, citations=[],
                           provider=routing.LOCAL_PROVIDER, route=route,
                           context_text=context_text)
+        if _matched and products and re.search(r"壳|套|膜", question):
+            names = "、".join(
+                (pr.name if language == "zh" else (pr.name_en or pr.name))
+                for pr in products)
+            neg = {"zh": f"您好，这个配件我们没有。我们目前在售的是：{names}。需要我介绍其中一款吗？",
+                   "en": f"Hi, we don't carry that accessory. Our current range: {names}.",
+                   "es": f"Hola, no tenemos ese accesorio. Nuestro catálogo: {names}."}
+            return finish(neg.get(language, neg["en"]), confidence=0.9,
+                          needs_human=False, reason="目录无此配件，已明确答复没有",
+                          citations=[], provider=routing.LOCAL_PROVIDER,
+                          route=route, context_text=context_text)
         if not _matched and products and len(_residue) <= 12:
             names = "、".join(
                 (pr.name if language == "zh" else (pr.name_en or pr.name))
