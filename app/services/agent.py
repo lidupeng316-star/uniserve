@@ -579,8 +579,28 @@ def _handle_message_locked(
         tool_calls = [{"name": "get_product_info", "ok": result.get("ok", False),
                        "summary": result.get("summary", ""),
                        "duration_ms": result.get("duration_ms", 0)}]
+    # 指代承接（审计 M3）：「那耳机呢/它保修多久」带上轮产品实体扩展查询
+    _PRODUCT_WORDS = ("充电宝", "充电器", "数据线", "耳机", "手表", "充电座",
+                      "扩展坞", "音箱", "power bank", "charger", "cable",
+                      "earbuds", "watch", "hub", "speaker")
+    _hit_word = next((w for w in _PRODUCT_WORDS if w in message.lower()), None)
+    query = message
+    _ATTRS = ("续航", "保修", "防水", "价格", "多少钱", "容量", "功率", "重量")
+    _hit_attr = next((w for w in _ATTRS if w in message), None)
+    if _hit_attr:
+        slots["last_attr"] = _hit_attr
+    if _hit_word:
+        # 「那充电宝呢」：换产品、承接上轮属性
+        if slots.get("last_product") and _hit_word != slots["last_product"] \
+                and not _hit_attr and slots.get("last_attr") \
+                and len(message) <= 12:
+            query = f"{_hit_word} {slots['last_attr']}"
+        slots["last_product"] = _hit_word
+    elif slots.get("last_product") and (
+            len(message) <= 14 or any(w in message for w in ("它", "那", "呢", "这个"))):
+        query = f"{slots['last_product']} {message}"
     transition(AgentState.ANSWERING, "rag_answer")
-    draft = qa.answer_question(db, tenant_id, message, intent_hint=intent)
+    draft = qa.answer_question(db, tenant_id, query, intent_hint=intent)
     if draft["needs_human"]:
         transition(AgentState.HANDOFF, "low_confidence_or_no_basis")
     else:

@@ -252,3 +252,11 @@ def test_codex_p1_invalid_citation_stripped(client):
                  lambda m: m.group(0) if 1 <= int(m.group(1)) <= 5 else "",
                  answer)
     assert "[9]" not in out and "[1]" in out
+
+
+def test_pronoun_context_carryover(client):
+    r1 = widget_chat(client, "t-pronoun", "降噪耳机续航多久？")
+    assert r1["state"] == "resolved"
+    r2 = widget_chat(client, "t-pronoun", "它保修多久？")
+    assert r2["state"] == "resolved", r2
+    assert "保修" in r2["answer"] or "12" in r2["answer"] or "个月" in r2["answer"]

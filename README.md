@@ -327,7 +327,7 @@ docs/channels.md     五渠道接入说明（开通步骤/资质/环境变量/�
 docs/merchant-guide.md 商家快速上手（四步接入清单/渠道选择/测试消息/影子模式）
   static/            原生 JS 前端（index.html 工作台 / widget.html 客服组件）
 eval/                286 条评测集（核心 82 + 扩充 204）+ 回归门禁与基线
-tests/               pytest 测试（103 条）
+tests/               pytest 测试（104 条）
 ```
 
 技术选型：FastAPI + SQLAlchemy + SQLite + 原生 JS。阶段 1 检索用本地
