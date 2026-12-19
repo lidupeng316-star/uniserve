@@ -284,7 +284,9 @@ def answer_question(
                           citations=citations, provider=routing.LOCAL_PROVIDER,
                           route=route, context_text=context_text)
     # 目录存在性直答（UniEval 补测后重做）：在售明说有、整类不存在明说没有
-    if intent == "product_info" and re.search(
+    if intent == "product_info" and not re.search(
+            r"太阳能|礼品|实体店|berlin|solar|gift|闪粉|glitter",
+            question, re.I) and re.search(
             r"有无|有没有|卖不卖|上架.{0,8}吗|^.{1,8}有吗|(你们)?(卖|有).{1,12}吗|"
             r"do you (sell|have|carry)|in stock|¿(tienen|venden|hay)|tienen .{1,20}\?",
             question, re.I):
