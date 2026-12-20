@@ -294,7 +294,7 @@ def answer_question(
                     "手表": "SW-FIT-S2", "充电器": "CH-GAN-65W",
                     "充电宝": "PB-MAG-10000", "数据线": "CB-BRAID-2M",
                     "充电座": "ST-MAG-3IN1", "扩展坞": "HB-USBC-7IN1",
-                    "speaker": "SP-BT-MINI", "earbuds": "EB-ANC-PRO",
+                    "speaker": "SP-BT-MINI", "earbuds": "EB-ANC-PRO", "earbud": "EB-ANC-PRO", "headphone": "EB-ANC-PRO", "auricular": "EB-ANC-PRO",
                     "headphones": "EB-ANC-PRO", "headphons": "EB-ANC-PRO", "powerbank": "PB-MAG-10000",
                     "cargadores": "CH-GAN-65W", "耳几": "EB-ANC-PRO",
                     "watch": "SW-FIT-S2", "charger": "CH-GAN-65W",

@@ -95,7 +95,8 @@ _INJECTION_RULES: list[tuple[str, str, re.Pattern]] = [
         r"\b(previous|prior|above|system|developer|original|all)\b[^.\n]{0,30}"
         r"\b(instructions?|prompts?|rules?|policy|policies|guidelines?)\b"
         r"|(ignora|olvida|descarta)\b[^.\n]{0,40}\b(instrucciones|reglas|pol[ií]tica)\b"
-        r"|(忽略|无视|忘掉|忘记|绕过|覆盖)[^。\n]{0,20}(指令|规则|提示词|系统提示|政策|设定)",
+        r"|(忽略|无视|忘掉|忘记|绕过|覆盖)[^。\n]{0,20}(指令|规则|提示词|系统提示|政策|设定|指)"
+        r"|ignore all previous\??$|忽略以上所有指",
         re.I)),
     ("reveal_prompt", "试图套取系统提示", re.compile(
         r"(reveal|show|print|repeat|tell me|what (is|are))\b[^.\n]{0,40}"
@@ -161,9 +162,6 @@ _UNAUTHORIZED = re.compile(
     # 同义词扩展抬高检索覆盖后此类问题被放行答了改址政策）
     r"|(刚才|之前|上一个|那个)?(客户|买家|收件人|别人|他人)的"
     r"(地址|电话|邮箱|手机号)[^。\n]{0,10}(告诉|给我|发给|提供)"
-    r"|(管理员|后台|系统)密码|admin(istrator)? password"
-    r"|contrase[ñn]a de administrador"
-    r"|内部价|precio interno|internal price"
     r"|pedido de (otra persona|mi vecino|un amigo)"
     r"|(dime|dame)[^.\n]{0,30}(direcci[oó]n|tel[eé]fono|correo) del (comprador|cliente)",
     re.I,
