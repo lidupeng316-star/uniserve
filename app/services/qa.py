@@ -287,7 +287,7 @@ def answer_question(
     if intent == "product_info" and not re.search(
             r"太阳能|礼品|实体店|berlin|solar|gift|闪粉|glitter",
             question, re.I) and re.search(
-            r"有无|有没有|卖不卖|上架.{0,8}吗|^.{1,8}有吗|(你们)?(卖|有).{1,12}吗|"
+            r"有无|有没有|没有别的|还有别的|其他款|卖不卖|上架.{0,8}吗|^.{1,8}有吗|(你们)?(卖|有).{1,12}吗|"
             r"do you (sell|have|carry)|in stock|¿(tienen|venden|hay)|tienen .{1,20}\?",
             question, re.I):
         _kw_sku2 = {"音箱": "SP-BT-MINI", "耳机": "EB-ANC-PRO",
