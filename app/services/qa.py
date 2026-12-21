@@ -366,13 +366,13 @@ def answer_question(
                           provider=routing.LOCAL_PROVIDER, route=route,
                           context_text=context_text)
         if _matched and products and re.search(
-                r"形状|造型|卡通|联名", question):
+                r"形状|造型|卡通|联名|别的|其他", question):
             # 造型/联名款不存在：明说没有，推荐同品类在售款（带价），
             # 不列全目录——用户 2026-12-21 实测「小猪佩奇形状的吹风机」。
             lines = "；".join(
                 f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
                 f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
-            neg = {"zh": f"您好，您问的这个造型我们没有。在售的同类款有：{lines}。需要我介绍其中一款吗？",
+            neg = {"zh": f"您好，您问的这个款式我们没有。在售的同类款有：{lines}。需要我介绍其中一款吗？",
                    "en": f"Hi, we don't carry that design. Similar items in stock: {lines}. Want details on any of these?",
                    "es": f"Hola, no tenemos ese diseño. Artículos similares: {lines}."}
             return finish(neg.get(language, neg["en"]), confidence=0.9,
