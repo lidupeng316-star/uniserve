@@ -381,6 +381,21 @@ def _handle_message_locked(
                 sec_intent = "order_status"
             sec_reason = "涉及他人订单/买家联系方式，越权查单风险，已转人工"
         transition(AgentState.INTENT, "message_received")
+    # 闲聊直答（你是谁/谢谢）：不转人工
+    _smalltalk = [
+        (r"你是谁|你叫什么|who are you|your name|quién eres",
+         {"zh": "您好，我是这家店铺的 AI 客服，可以帮您解答产品问题、查询订单物流、提交退货申请。有什么可以帮您？",
+          "en": "Hi, I'm this store's AI assistant. I can help with product questions, order tracking and returns. What can I do for you?",
+          "es": "Hola, soy el asistente de IA de esta tienda. Puedo ayudarte con productos, pedidos y devoluciones."}),
+        (r"谢谢|感谢|thanks|thank you|gracias|好的|知道了|ok|好吧",
+         {"zh": "不客气！还有其他需要帮忙的吗？",
+          "en": "You're welcome! Anything else I can help with?",
+          "es": "¡De nada! ¿Algo más en lo que pueda ayudarte?"}),
+    ]
+    for _pat, _ans in _smalltalk:
+        if re.fullmatch(r"\s*(?:" + _pat + r")[\s!！。.~]*", message, re.I):
+            return finish(_ans.get(lang, _ans["en"]), intent="greeting",
+                          confidence=0.95, needs_human=False, reason="闲聊直答")
     # 意义不明极短消息（1/？/嗯）：反问澄清，不硬答
     if len(message) <= 2 and not re.search(r"[\u4e00-\u9fff]{2}|[A-Za-z]{2}", message) \
             and sess.intent not in INTENT_SLOTS:
