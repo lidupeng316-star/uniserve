@@ -381,6 +381,14 @@ def _handle_message_locked(
                 sec_intent = "order_status"
             sec_reason = "涉及他人订单/买家联系方式，越权查单风险，已转人工"
         transition(AgentState.INTENT, "message_received")
+    # 意义不明极短消息（1/？/嗯）：反问澄清，不硬答
+    if len(message) <= 2 and not re.search(r"[\u4e00-\u9fff]{2}|[A-Za-z]{2}", message) \
+            and sess.intent not in INTENT_SLOTS:
+        _clarify = {"zh": "您好，我没太理解您的意思。您是想问产品、查订单物流，还是退货？直接告诉我就行。",
+                    "es": "Hola, no entendí bien. ¿Quieres preguntar por un producto, rastrear un pedido o hacer una devolución?",
+                    "en": "Hi, I didn't quite get that. Are you asking about a product, an order, or a return?"}
+        return finish(_clarify.get(lang, _clarify["en"]), intent="general_qa",
+                      confidence=0.5, reason="意义不明，反问澄清")
         transition(AgentState.HANDOFF, f"security_block:{sec_intent}")
         return finish(
             _t("handoff", lang), intent=sec_intent, confidence=0.95,
