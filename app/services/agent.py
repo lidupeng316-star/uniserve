@@ -259,7 +259,7 @@ def _handle_message_locked(
                 slots[k] = v
     _residue = _EMAIL.sub("", _ORDER_NO.sub("", message))
     lang = (detect_language(message)
-            if len(re.findall(r"[A-Za-z\u4e00-\u9fff]", _residue)) >= 3
+            if len(re.findall(r"[A-Za-z\u4e00-\u9fff]", _residue)) >= 2
             else sess.language)
     sess.language = lang
     sess.turn_count += 1
