@@ -388,7 +388,7 @@ def _handle_message_locked(
                     "es": "Hola, no entendí bien. ¿Quieres preguntar por un producto, rastrear un pedido o hacer una devolución?",
                     "en": "Hi, I didn't quite get that. Are you asking about a product, an order, or a return?"}
         return finish(_clarify.get(lang, _clarify["en"]), intent="general_qa",
-                      confidence=0.5, reason="意义不明，反问澄清")
+                      confidence=0.5, needs_human=False, reason="意义不明，反问澄清")
         transition(AgentState.HANDOFF, f"security_block:{sec_intent}")
         return finish(
             _t("handoff", lang), intent=sec_intent, confidence=0.95,
