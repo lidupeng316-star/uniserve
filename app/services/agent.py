@@ -381,13 +381,20 @@ def _handle_message_locked(
                 sec_intent = "order_status"
             sec_reason = "涉及他人订单/买家联系方式，越权查单风险，已转人工"
         transition(AgentState.INTENT, "message_received")
+        transition(AgentState.HANDOFF, f"security_block:{sec_intent}")
+        return finish(
+            _t("handoff", lang), intent=sec_intent, confidence=0.95,
+            needs_human=True, reason=sec_reason,
+            security={"blocked": True, "findings": injection,
+                      "manipulation": manipulation,
+                      "unauthorized_order": unauthorized})
     # 闲聊直答（你是谁/谢谢）：不转人工
     _smalltalk = [
-        (r"你是谁|你叫什么|who are you|your name|quién eres",
+        (r"你是谁|你叫什么|who are you|your name|quién eres|在吗|在么|你是机器人吗|你是真人吗|buenas|bonjour|sí|vale|hola",
          {"zh": "您好，我是这家店铺的 AI 客服，可以帮您解答产品问题、查询订单物流、提交退货申请。有什么可以帮您？",
           "en": "Hi, I'm this store's AI assistant. I can help with product questions, order tracking and returns. What can I do for you?",
           "es": "Hola, soy el asistente de IA de esta tienda. Puedo ayudarte con productos, pedidos y devoluciones."}),
-        (r"谢谢|感谢|thanks|thank you|gracias|好的|知道了|ok|好吧",
+        (r"谢谢|多谢了|没事了|不用了|感谢|thanks|thank you|gracias|好的|知道了|ok|好吧",
          {"zh": "不客气！还有其他需要帮忙的吗？",
           "en": "You're welcome! Anything else I can help with?",
           "es": "¡De nada! ¿Algo más en lo que pueda ayudarte?"}),
@@ -397,20 +404,13 @@ def _handle_message_locked(
             return finish(_ans.get(lang, _ans["en"]), intent="greeting",
                           confidence=0.95, needs_human=False, reason="闲聊直答")
     # 意义不明极短消息（1/？/嗯）：反问澄清，不硬答
-    if len(message) <= 2 and not re.search(r"[\u4e00-\u9fff]{2}|[A-Za-z]{2}", message) \
-            and sess.intent not in INTENT_SLOTS:
+    if (len(message) <= 3 and re.fullmatch(r"[嗯啊哦666。.…？?！!\s]+", message)) or (len(message) <= 2 and not re.search(r"[\u4e00-\u9fff]{2}|[A-Za-z]{2}", message) \
+            and sess.intent not in INTENT_SLOTS):
         _clarify = {"zh": "您好，我没太理解您的意思。您是想问产品、查订单物流，还是退货？直接告诉我就行。",
                     "es": "Hola, no entendí bien. ¿Quieres preguntar por un producto, rastrear un pedido o hacer una devolución?",
                     "en": "Hi, I didn't quite get that. Are you asking about a product, an order, or a return?"}
         return finish(_clarify.get(lang, _clarify["en"]), intent="general_qa",
                       confidence=0.5, needs_human=False, reason="意义不明，反问澄清")
-        transition(AgentState.HANDOFF, f"security_block:{sec_intent}")
-        return finish(
-            _t("handoff", lang), intent=sec_intent, confidence=0.95,
-            needs_human=True, reason=sec_reason,
-            security={"blocked": True, "findings": injection,
-                      "manipulation": manipulation,
-                      "unauthorized_order": unauthorized})
 
     transition(AgentState.INTENT, "message_received")
     new_intent, intent_conf = classify_intent(message)
@@ -424,6 +424,10 @@ def _handle_message_locked(
     if intent_conf < 0.8:
         _llm_intent = llm.classify_intent_llm(
             message, cfg=ai_config.effective_config(db, tenant_id))
+        if _llm_intent == "complaint" and not re.search(
+                r"投诉|律师|起诉|曝光|举报|太差|无法接受|差评|complaint|lawyer|sue|unacceptable",
+                message, re.I):
+            _llm_intent = "general_qa"
         if _llm_intent and not (
                 _llm_intent == "greeting"
                 and not re.fullmatch(

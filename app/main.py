@@ -121,7 +121,7 @@ app.include_router(translate.router)
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "service": "uniserve", "stage": 5, "version": "89660e4"}
+    return {"ok": True, "service": "uniserve", "stage": 5, "version": "b2501c3"}
 
 
 @app.get("/")

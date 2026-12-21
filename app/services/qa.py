@@ -343,7 +343,7 @@ def answer_question(
         _attr_words = re.search(
             r"续航|保修|防水|价格|多少钱|容量|功率|重量|颜色|粉色|皮带|款|"
             r"尺寸|材质|兼容|支持|壳|套|膜|warranty|waterproof|battery|price|color|pink|red|blue|"
-            r"garantía|precio|color|rosa|blanco|madera|grande|wooden|white|large|木质|白色|大号|头戴|形状|造型|卡通|联名|太阳能|礼品|实体店|berlin|solar|gift", question, re.I)
+            r"garantía|precio|color|rosa|blanco|madera|grande|wooden|white|large|木质|白色|大号|头戴|别的|其他|形状|造型|卡通|联名|迪士尼|漫威|皮卡丘|猫耳|hello kitty|kitty|disney|marvel|pokemon|太阳能|礼品|实体店|berlin|solar|gift", question, re.I)
         if ("显示器" in question and "支架" not in question):
             _matched = []
         _ql = question.lower()
@@ -351,7 +351,8 @@ def answer_question(
                 or "fundas para auriculares" in _ql
                 or "funda para auriculares" in _ql):
             _matched = []
-        if "手机壳" in question or "手记壳" in question:
+        if ("手机壳" in question or "手记壳" in question) and not re.search(
+                r"kitty|迪士尼|漫威|皮卡丘|联名|disney|marvel|pokemon", question, re.I):
             _attr_words = None
         if _matched and products and not _attr_words:
             lines = "；".join(
@@ -364,6 +365,21 @@ def answer_question(
                           needs_human=False, reason=None, citations=[],
                           provider=routing.LOCAL_PROVIDER, route=route,
                           context_text=context_text)
+        if _matched and products and re.search(
+                r"形状|造型|卡通|联名", question):
+            # 造型/联名款不存在：明说没有，推荐同品类在售款（带价），
+            # 不列全目录——用户 2026-12-21 实测「小猪佩奇形状的吹风机」。
+            lines = "；".join(
+                f"{pr.name if language == 'zh' else (pr.name_en or pr.name)} "
+                f"USD {pr.price_usd:.2f}" for pr in _matched[:3])
+            neg = {"zh": f"您好，您问的这个造型我们没有。在售的同类款有：{lines}。需要我介绍其中一款吗？",
+                   "en": f"Hi, we don't carry that design. Similar items in stock: {lines}. Want details on any of these?",
+                   "es": f"Hola, no tenemos ese diseño. Artículos similares: {lines}."}
+            return finish(neg.get(language, neg["en"]), confidence=0.9,
+                          needs_human=False,
+                          reason="目录无此造型款，已明确答复没有并推荐同品类",
+                          citations=[], provider=routing.LOCAL_PROVIDER,
+                          route=route, context_text=context_text)
         if _matched and products and re.search(r"耳机壳|耳机套|保护套|贴膜", question):
             names = "、".join(
                 (pr.name if language == "zh" else (pr.name_en or pr.name))
@@ -443,14 +459,14 @@ def answer_question(
                 closest = hits[0]["doc_title"] if hits else (products[0].name if language == "zh" else (products[0].name_en or products[0].name))
                 if _known_prod and not _variant:
                     neg = {
-                        "zh": (f"您好，这款产品我们有在售（{names}），"
+                        "zh": (f"您好，这款产品我们有在售（{closest}），"
                                f"但您问的这个属性/说法在产品资料里没有，"
                                f"我不能确认。需要我介绍它的参数和价格吗？"),
-                        "en": (f"Hi, we do carry this product ({names}), "
+                        "en": (f"Hi, we do carry this product ({closest}), "
                                f"but we don't carry that feature/version — "
                                f"it's not in our product materials. "
                                f"Want its specs and price?"),
-                        "es": (f"Hola, sí tenemos este producto ({names}), "
+                        "es": (f"Hola, sí tenemos este producto ({closest}), "
                                f"pero no tenemos esa característica/versión."),
                     }
                     return finish(
