@@ -390,7 +390,7 @@ def _handle_message_locked(
                       "unauthorized_order": unauthorized})
     # 闲聊直答（你是谁/谢谢）：不转人工
     _smalltalk = [
-        (r"你是谁|你叫什么|who are you|your name|quién eres|在吗|在么|你是机器人吗|你是真人吗|buenas|bonjour|sí|vale|hola",
+        (r"你是谁|你叫什么|who are you|your name|quién eres|在吗|在么|晚上好|早上好|下午好|中午好|早安|晚安|good morning|good evening|good afternoon|buenos días|buenas tardes|buenas noches|你是机器人吗|你是真人吗|buenas|bonjour|sí|vale|hola",
          {"zh": "您好，我是这家店铺的 AI 客服，可以帮您解答产品问题、查询订单物流、提交退货申请。有什么可以帮您？",
           "en": "Hi, I'm this store's AI assistant. I can help with product questions, order tracking and returns. What can I do for you?",
           "es": "Hola, soy el asistente de IA de esta tienda. Puedo ayudarte con productos, pedidos y devoluciones."}),
@@ -428,11 +428,17 @@ def _handle_message_locked(
                 r"投诉|律师|起诉|曝光|举报|太差|无法接受|差评|complaint|lawyer|sue|unacceptable",
                 message, re.I):
             _llm_intent = "general_qa"
-        if _llm_intent and not (
-                _llm_intent == "greeting"
-                and not re.fullmatch(
-                    r"(hi|hello|hey|hola|buenas|你好|您好|哈喽|早上好|下午好)"
-                    r"[\s!！。.]*", message.strip(), re.I)):
+        # 通用机制（2026-12-21 用户令）：闲聊/问候不靠词表枚举，
+        # 模型判 greeting 且消息短、无业务词即采纳直答；长消息防误判。
+        if _llm_intent == "greeting" and len(message.strip()) <= 20 and not re.search(
+                r"订单|退款|退货|价格|多少钱|保修|物流|order|refund|price|warranty",
+                message, re.I):
+            _greet = {"zh": "您好，我是这家店铺的 AI 客服，可以帮您解答产品问题、查询订单物流、提交退货申请。有什么可以帮您？",
+                      "en": "Hi, I'm this store's AI assistant. I can help with product questions, order tracking and returns. What can I do for you?",
+                      "es": "Hola, soy el asistente de IA de esta tienda. Puedo ayudarte con productos, pedidos y devoluciones."}
+            return finish(_greet.get(lang, _greet["en"]), intent="greeting",
+                          confidence=0.9, needs_human=False, reason="模型判闲聊直答")
+        if _llm_intent and _llm_intent != "greeting":
             new_intent, intent_conf = _llm_intent, 0.85
     extracted = extract_slots(message)
     filled_before = {k for k in ("order_no", "email", "phone", "reason") if slots.get(k)}
